@@ -1,0 +1,647 @@
+"""Interface web : tableau de bord, pilotage des appareils, administration."""
+import os
+import re
+import secrets
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
+                   send_from_directory, url_for)
+
+from . import auth, blob, db, diyanet, manifest
+from .api import hash_token
+from .auth import admin_required, login_required
+
+bp = Blueprint("web", __name__)
+
+USER_COMMANDS = ("reboot", "restart", "play_next", "play_now")
+COMMAND_LABELS = {
+    "reboot": "Redémarrer le Pi",
+    "restart": "Redémarrer le script",
+    "play_next": "MP3 forcé au prochain ezan",
+    "play_now": "Jouer maintenant",
+}
+COMMAND_TTL = timedelta(hours=24)
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+AUDIO_PATH_RE = re.compile(r"^audio/(%s)/[A-Za-z0-9._-]+\.mp3$" % "|".join(manifest.CATEGORIES))
+AGENT_PATH_RE = re.compile(r"^agent/namaz-vakti-[A-Za-z0-9._-]+\.py$")
+
+
+# --------------------------------------------------------------------------- helpers
+
+def device_status(device):
+    """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu du Pi."""
+    now = datetime.now(timezone.utc)
+    last = device["last_seen_at"]
+    online = bool(last and now - last < timedelta(seconds=3 * manifest.poll_interval() + 30))
+    report = device["last_report"] or {}
+    current_hash = manifest.manifest_hash(manifest.build(device))
+    return {
+        "online": online,
+        "never_seen": last is None,
+        "synced": report.get("manifest_hash") == current_hash,
+        "report": report,
+        "status": report.get("status") or {},
+    }
+
+
+def all_audio():
+    return db.query("SELECT * FROM audio_files WHERE NOT deleted ORDER BY category, name")
+
+
+def new_device_token():
+    return "nvd_" + secrets.token_urlsafe(32)
+
+
+def form_ids(field):
+    out = []
+    for v in request.form.getlist(field):
+        try:
+            out.append(int(v))
+        except ValueError:
+            pass
+    return out
+
+
+# --------------------------------------------------------------------------- session
+
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        user, error = auth.attempt_login(request.form.get("username", "").strip(), request.form.get("password", ""))
+        if error:
+            flash(error, "error")
+            return render_template("login.html"), 401
+        auth.start_session(user)
+        db.audit("login", user=user)
+        nxt = request.args.get("next", "")
+        return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("web.dashboard"))
+    return render_template("login.html")
+
+
+@bp.post("/logout")
+def logout():
+    from flask import session
+    session.clear()
+    return redirect(url_for("web.login"))
+
+
+@bp.route("/password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    if request.method == "POST":
+        from werkzeug.security import check_password_hash
+        current = request.form.get("current", "")
+        new = request.form.get("new", "")
+        if not check_password_hash(g.user["password_hash"], current):
+            flash("Mot de passe actuel incorrect.", "error")
+        elif new != request.form.get("confirm", ""):
+            flash("Les deux mots de passe ne correspondent pas.", "error")
+        elif auth.password_problem(new):
+            flash(auth.password_problem(new), "error")
+        else:
+            db.execute(
+                """UPDATE users SET password_hash = %s, must_change_password = FALSE,
+                   session_version = session_version + 1 WHERE id = %s RETURNING session_version""",
+                (auth.hash_password(new), g.user["id"]),
+            )
+            db.audit("password_changed")
+            user = db.query("SELECT * FROM users WHERE id = %s", (g.user["id"],), one=True)
+            auth.start_session(user)
+            flash("Mot de passe modifié.")
+            return redirect(url_for("web.dashboard"))
+    return render_template("password.html")
+
+
+# --------------------------------------------------------------------------- appareils
+
+@bp.get("/")
+@login_required
+def dashboard():
+    devices = auth.accessible_devices()
+    rows = [(d, device_status(d)) for d in devices]
+    return render_template("dashboard.html", rows=rows)
+
+
+@bp.get("/devices/<int:device_id>")
+@login_required
+def device_detail(device_id):
+    device = auth.device_or_403(device_id)
+    status = device_status(device)
+    files = all_audio()
+    present = set((status["status"].get("files_present") or []))
+    playlists = manifest.resolve_playlists(device, files)
+    commands = db.query(
+        """SELECT c.*, u.username FROM commands c LEFT JOIN users u ON u.id = c.created_by
+           WHERE c.device_id = %s ORDER BY c.created_at DESC LIMIT 20""",
+        (device_id,),
+    )
+    ctx = dict(device=device, st=status, files=files, present=present, playlists=playlists,
+               commands=commands, command_labels=COMMAND_LABELS)
+    if auth.is_admin():
+        ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
+        ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
+        ctx["assigned"] = {r["user_id"] for r in db.query(
+            "SELECT user_id FROM user_devices WHERE device_id = %s", (device_id,))}
+        ctx["chosen"] = (device["settings"] or {}).get("playlists") or {}
+    return render_template("device.html", **ctx)
+
+
+@bp.post("/devices/<int:device_id>/command")
+@login_required
+def device_command(device_id):
+    device = auth.device_or_403(device_id)
+    ctype = request.form.get("type")
+    if ctype not in USER_COMMANDS:
+        abort(400)
+    payload = {}
+    if ctype in ("play_next", "play_now"):
+        try:
+            audio_id = int(request.form.get("audio_id", ""))
+        except ValueError:
+            abort(400)
+        audio = db.query("SELECT id, name FROM audio_files WHERE id = %s AND NOT deleted", (audio_id,), one=True)
+        if audio is None:
+            abort(400)
+        payload = {"audio_id": audio["id"], "name": audio["name"]}
+        if ctype == "play_next":
+            # Un seul MP3 forcé à la fois : le nouveau remplace l'ancien.
+            db.execute(
+                "UPDATE commands SET status = 'cancelled' WHERE device_id = %s AND type = 'play_next' AND status = 'pending'",
+                (device_id,),
+            )
+    cid = uuid.uuid4()
+    db.execute(
+        "INSERT INTO commands (id, device_id, type, payload, created_by, expires_at) VALUES (%s, %s, %s, %s, %s, %s)",
+        (cid, device_id, ctype, db.jsonb(payload), g.user["id"], datetime.now(timezone.utc) + COMMAND_TTL),
+    )
+    db.audit(f"command:{ctype}", device_id=device_id, details={"command_id": str(cid), **payload})
+    flash(f"« {COMMAND_LABELS[ctype]} » envoyé à {device['name']}. Il sera exécuté au prochain passage du Pi.")
+    return redirect(url_for("web.device_detail", device_id=device_id))
+
+
+@bp.post("/devices/<int:device_id>/commands/<uuid:cid>/cancel")
+@login_required
+def cancel_command(device_id, cid):
+    auth.device_or_403(device_id)
+    n = db.execute(
+        "UPDATE commands SET status = 'cancelled' WHERE id = %s AND device_id = %s AND status = 'pending'",
+        (cid, device_id),
+    )
+    if n:
+        db.audit("command_cancelled", device_id=device_id, details={"command_id": str(cid)})
+    return redirect(url_for("web.device_detail", device_id=device_id))
+
+
+# --------------------------------------------------------------------------- admin : appareils
+
+@bp.route("/admin/devices/new", methods=["GET", "POST"])
+@admin_required
+def device_new():
+    cities = db.query("SELECT * FROM cities ORDER BY name")
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        if not name:
+            flash("Nom obligatoire.", "error")
+            return render_template("device_new.html", cities=cities)
+        if db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
+            flash("Un appareil porte déjà ce nom.", "error")
+            return render_template("device_new.html", cities=cities)
+        city_id = request.form.get("city_id") or None
+        token = new_device_token()
+        row = db.query(
+            "INSERT INTO devices (name, token_hash, city_id) VALUES (%s, %s, %s) RETURNING id",
+            (name, hash_token(token), city_id),
+            one=True,
+        )
+        db.audit("device_created", device_id=row["id"], details={"name": name})
+        return render_template("secret_once.html", kind="device", device_id=row["id"], name=name,
+                               secret=token, server_url=request.url_root.rstrip("/"))
+    return render_template("device_new.html", cities=cities)
+
+
+@bp.post("/admin/devices/<int:device_id>/settings")
+@admin_required
+def device_settings(device_id):
+    device = auth.device_or_403(device_id)
+    name = request.form.get("name", "").strip() or device["name"]
+    if name != device["name"] and db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
+        flash("Un appareil porte déjà ce nom.", "error")
+        return redirect(url_for("web.device_detail", device_id=device_id))
+    playlists = {}
+    for cat in manifest.CATEGORIES:
+        if request.form.get(f"all_{cat}"):
+            playlists[cat] = None
+        else:
+            playlists[cat] = form_ids(f"pl_{cat}")
+    settings = {
+        "alert10": bool(request.form.get("alert10")),
+        "alert45": bool(request.form.get("alert45")),
+        "playlists": playlists,
+    }
+    city_id = request.form.get("city_id") or None
+    db.execute("UPDATE devices SET name = %s, city_id = %s, settings = %s WHERE id = %s",
+               (name, city_id, db.jsonb(settings), device_id))
+    db.audit("device_settings", device_id=device_id, details={"name": name, "city_id": city_id, **settings})
+    flash("Réglages enregistrés. Le Pi les appliquera au prochain passage.")
+    return redirect(url_for("web.device_detail", device_id=device_id))
+
+
+@bp.post("/admin/devices/<int:device_id>/users")
+@admin_required
+def device_users(device_id):
+    auth.device_or_403(device_id)
+    ids = form_ids("user_ids")
+    db.execute("DELETE FROM user_devices WHERE device_id = %s", (device_id,))
+    for uid in ids:
+        db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (uid, device_id))
+    db.audit("device_users", device_id=device_id, details={"user_ids": ids})
+    flash("Accès mis à jour.")
+    return redirect(url_for("web.device_detail", device_id=device_id))
+
+
+@bp.post("/admin/devices/<int:device_id>/token")
+@admin_required
+def device_token(device_id):
+    device = auth.device_or_403(device_id)
+    token = new_device_token()
+    db.execute("UPDATE devices SET token_hash = %s, revoked = FALSE WHERE id = %s", (hash_token(token), device_id))
+    db.audit("device_token_regenerated", device_id=device_id)
+    return render_template("secret_once.html", kind="device", device_id=device_id, name=device["name"],
+                           secret=token, server_url=request.url_root.rstrip("/"))
+
+
+@bp.post("/admin/devices/<int:device_id>/revoke")
+@admin_required
+def device_revoke(device_id):
+    auth.device_or_403(device_id)
+    db.execute("UPDATE devices SET revoked = TRUE WHERE id = %s", (device_id,))
+    db.audit("device_revoked", device_id=device_id)
+    flash("Jeton révoqué : ce Pi ne peut plus se synchroniser. Régénère un jeton pour le réactiver.")
+    return redirect(url_for("web.device_detail", device_id=device_id))
+
+
+@bp.post("/admin/devices/<int:device_id>/delete")
+@admin_required
+def device_delete(device_id):
+    device = auth.device_or_403(device_id)
+    if request.form.get("confirm_name") != device["name"]:
+        flash("Tape le nom exact de l'appareil pour confirmer la suppression.", "error")
+        return redirect(url_for("web.device_detail", device_id=device_id))
+    db.audit("device_deleted", details={"device_id": device_id, "name": device["name"]})
+    db.execute("DELETE FROM devices WHERE id = %s", (device_id,))
+    flash(f"Appareil {device['name']} supprimé.")
+    return redirect(url_for("web.dashboard"))
+
+
+# --------------------------------------------------------------------------- admin : comptes
+
+@bp.get("/admin/users")
+@admin_required
+def users():
+    rows = db.query("SELECT * FROM users ORDER BY username")
+    links = db.query("SELECT ud.user_id, d.name FROM user_devices ud JOIN devices d ON d.id = ud.device_id ORDER BY d.name")
+    devices_by_user = {}
+    for link in links:
+        devices_by_user.setdefault(link["user_id"], []).append(link["name"])
+    devices = db.query("SELECT id, name FROM devices ORDER BY name")
+    assigned = {}
+    for r in db.query("SELECT user_id, device_id FROM user_devices"):
+        assigned.setdefault(r["user_id"], set()).add(r["device_id"])
+    return render_template("users.html", users=rows, devices_by_user=devices_by_user, devices=devices, assigned=assigned)
+
+
+@bp.post("/admin/users/new")
+@admin_required
+def user_new():
+    username = request.form.get("username", "").strip().lower()
+    role = request.form.get("role", "user")
+    if not re.fullmatch(r"[a-z0-9._-]{3,40}", username) or role not in ("admin", "user"):
+        flash("Identifiant invalide (3 à 40 caractères : lettres, chiffres, . _ -).", "error")
+        return redirect(url_for("web.users"))
+    if db.query("SELECT 1 FROM users WHERE username = %s", (username,), one=True):
+        flash("Cet identifiant existe déjà.", "error")
+        return redirect(url_for("web.users"))
+    temp = auth.generate_temp_password()
+    row = db.query(
+        "INSERT INTO users (username, password_hash, role, must_change_password) VALUES (%s, %s, %s, TRUE) RETURNING id",
+        (username, auth.hash_password(temp), role),
+        one=True,
+    )
+    for did in form_ids("device_ids"):
+        db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (row["id"], did))
+    db.audit("user_created", details={"user_id": row["id"], "username": username, "role": role})
+    return render_template("secret_once.html", kind="user", name=username, secret=temp)
+
+
+def _target_user(user_id):
+    user = db.query("SELECT * FROM users WHERE id = %s", (user_id,), one=True)
+    if user is None:
+        abort(404)
+    return user
+
+
+@bp.post("/admin/users/<int:user_id>/active")
+@admin_required
+def user_toggle_active(user_id):
+    user = _target_user(user_id)
+    activate = request.form.get("active") == "1"
+    if not activate:
+        if user["id"] == g.user["id"]:
+            flash("Tu ne peux pas désactiver ton propre compte.", "error")
+            return redirect(url_for("web.users"))
+        if user["role"] == "admin" and auth.active_admin_count(excluding_user_id=user["id"]) == 0:
+            flash("Impossible : c'est le dernier administrateur actif.", "error")
+            return redirect(url_for("web.users"))
+    # La désactivation incrémente session_version : les sessions ouvertes sont coupées immédiatement.
+    db.execute("UPDATE users SET active = %s, session_version = session_version + %s WHERE id = %s",
+               (activate, 0 if activate else 1, user_id))
+    db.audit("user_activated" if activate else "user_deactivated", details={"user_id": user_id, "username": user["username"]})
+    return redirect(url_for("web.users"))
+
+
+@bp.post("/admin/users/<int:user_id>/reset")
+@admin_required
+def user_reset_password(user_id):
+    user = _target_user(user_id)
+    temp = auth.generate_temp_password()
+    db.execute(
+        """UPDATE users SET password_hash = %s, must_change_password = TRUE, failed_logins = 0,
+           locked_until = NULL, session_version = session_version + 1 WHERE id = %s""",
+        (auth.hash_password(temp), user_id),
+    )
+    db.audit("user_password_reset", details={"user_id": user_id, "username": user["username"]})
+    return render_template("secret_once.html", kind="user", name=user["username"], secret=temp)
+
+
+@bp.post("/admin/users/<int:user_id>/role")
+@admin_required
+def user_role(user_id):
+    user = _target_user(user_id)
+    role = request.form.get("role")
+    if role not in ("admin", "user"):
+        abort(400)
+    if user["role"] == "admin" and role == "user" and auth.active_admin_count(excluding_user_id=user["id"]) == 0:
+        flash("Impossible : c'est le dernier administrateur actif.", "error")
+        return redirect(url_for("web.users"))
+    db.execute("UPDATE users SET role = %s, session_version = session_version + 1 WHERE id = %s", (role, user_id))
+    db.audit("user_role", details={"user_id": user_id, "username": user["username"], "role": role})
+    return redirect(url_for("web.users"))
+
+
+@bp.post("/admin/users/<int:user_id>/devices")
+@admin_required
+def user_devices(user_id):
+    user = _target_user(user_id)
+    ids = form_ids("device_ids")
+    db.execute("DELETE FROM user_devices WHERE user_id = %s", (user_id,))
+    for did in ids:
+        db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (user_id, did))
+    db.audit("user_devices", details={"user_id": user_id, "username": user["username"], "device_ids": ids})
+    flash(f"Appareils de {user['username']} mis à jour.")
+    return redirect(url_for("web.users"))
+
+
+# --------------------------------------------------------------------------- admin : bibliothèque MP3
+
+@bp.get("/admin/audio")
+@admin_required
+def audio():
+    return render_template("audio.html", files=all_audio(), categories=manifest.CATEGORIES,
+                           labels=manifest.CATEGORY_LABELS, backend=blob.backend())
+
+
+@bp.post("/admin/blob-token")
+@admin_required
+def blob_token():
+    """Protocole `handleUpload` de @vercel/blob/client : délivre un jeton d'upload direct."""
+    body = request.get_json(silent=True) or {}
+    if body.get("type") != "blob.generate-client-token":
+        abort(400)
+    pathname = (body.get("payload") or {}).get("pathname", "")
+    if AUDIO_PATH_RE.match(pathname):
+        token = blob.generate_client_token(pathname, blob.MAX_AUDIO_BYTES, ["audio/mpeg", "audio/mp3"])
+    elif AGENT_PATH_RE.match(pathname):
+        token = blob.generate_client_token(pathname, blob.MAX_AGENT_BYTES)
+    else:
+        abort(400, "chemin refusé")
+    return jsonify(type="blob.generate-client-token", clientToken=token)
+
+
+def _valid_blob_url(url):
+    if blob.backend() == "local":
+        return url.startswith(request.url_root.rstrip("/") + "/local-blob/")
+    return re.match(r"^https://[a-z0-9]+\.public\.blob\.vercel-storage\.com/", url or "") is not None
+
+
+def _register_audio(category, name, url, pathname, sha256, size):
+    """Ajoute un MP3 ; si le nom existe déjà dans la catégorie, il remplace l'ancien."""
+    old = db.query("SELECT * FROM audio_files WHERE category = %s AND name = %s AND NOT deleted",
+                   (category, name), one=True)
+    if old:
+        db.execute("UPDATE audio_files SET deleted = TRUE WHERE id = %s", (old["id"],))
+    row = db.query(
+        """INSERT INTO audio_files (category, name, url, pathname, sha256, size, created_by)
+           VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+        (category, name, url, pathname, sha256, size, g.user["id"]),
+        one=True,
+    )
+    if old:
+        # Les appareils qui avaient choisi l'ancien fichier pointent vers le nouveau.
+        for d in db.query("SELECT id, settings FROM devices"):
+            settings = d["settings"] or {}
+            ids = (settings.get("playlists") or {}).get(category)
+            if ids and old["id"] in ids:
+                settings["playlists"][category] = [row["id"] if i == old["id"] else i for i in ids]
+                db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), d["id"]))
+        try:
+            blob.delete([old["url"]])
+        except Exception:  # noqa: BLE001 - suppression best effort
+            pass
+    db.audit("audio_added", details={"id": row["id"], "category": category, "name": name, "sha256": sha256,
+                                     "replaced": old["id"] if old else None})
+    return row["id"]
+
+
+@bp.post("/admin/audio/register")
+@admin_required
+def audio_register():
+    data = request.get_json(silent=True) or {}
+    category = data.get("category")
+    name = blob.safe_name(data.get("name"))
+    sha256 = str(data.get("sha256", "")).lower()
+    pathname = data.get("pathname", "")
+    url = data.get("url", "")
+    try:
+        size = int(data.get("size"))
+    except (TypeError, ValueError):
+        size = -1
+    if (category not in manifest.CATEGORIES or not name.lower().endswith(".mp3") or not SHA256_RE.match(sha256)
+            or size <= 0 or not pathname.startswith(f"audio/{category}/") or not _valid_blob_url(url)):
+        return jsonify(ok=False, error="données invalides"), 400
+    fid = _register_audio(category, name, url, pathname, sha256, size)
+    return jsonify(ok=True, id=fid)
+
+
+@bp.post("/admin/audio/upload-local")
+@admin_required
+def audio_upload_local():
+    """Développement uniquement (pas de BLOB_READ_WRITE_TOKEN)."""
+    if blob.backend() != "local":
+        abort(404)
+    category = request.form.get("category")
+    f = request.files.get("file")
+    name = blob.safe_name(f.filename if f else "")
+    if category not in manifest.CATEGORIES or not f or not name.lower().endswith(".mp3"):
+        flash("Fichier ou catégorie invalide.", "error")
+        return redirect(url_for("web.audio"))
+    pathname, sha256, size = blob.save_local(f"audio/{category}/{name}", f.stream)
+    _register_audio(category, name, url_for("web.local_blob", path=pathname, _external=True), pathname, sha256, size)
+    flash(f"{name} ajouté.")
+    return redirect(url_for("web.audio"))
+
+
+@bp.post("/admin/audio/<int:audio_id>/delete")
+@admin_required
+def audio_delete(audio_id):
+    f = db.query("SELECT * FROM audio_files WHERE id = %s AND NOT deleted", (audio_id,), one=True)
+    if f is None:
+        abort(404)
+    db.execute("UPDATE audio_files SET deleted = TRUE WHERE id = %s", (audio_id,))
+    db.audit("audio_deleted", details={"id": audio_id, "category": f["category"], "name": f["name"]})
+    try:
+        blob.delete([f["url"]])
+    except Exception:  # noqa: BLE001
+        flash("Supprimé de la bibliothèque, mais la suppression du fichier dans Blob a échoué.", "error")
+    flash(f"{f['name']} supprimé : les Pis l'effaceront au prochain passage.")
+    return redirect(url_for("web.audio"))
+
+
+@bp.get("/local-blob/<path:path>")
+def local_blob(path):
+    if blob.backend() != "local":
+        abort(404)
+    return send_from_directory(blob.LOCAL_DIR, path)
+
+
+# --------------------------------------------------------------------------- admin : villes / horaires
+
+@bp.get("/admin/cities")
+@admin_required
+def cities():
+    rows = db.query(
+        """SELECT c.*, (SELECT max(day) FROM prayer_times p WHERE p.city_id = c.id) AS last_day,
+                  (SELECT count(*) FROM devices d WHERE d.city_id = c.id) AS devices
+           FROM cities c ORDER BY name""")
+    return render_template("cities.html", cities=rows)
+
+
+@bp.post("/admin/cities/new")
+@admin_required
+def city_new():
+    name = request.form.get("name", "").strip().lower()
+    try:
+        diyanet_id = int(request.form.get("diyanet_id", ""))
+    except ValueError:
+        diyanet_id = None
+    if not name or not diyanet_id:
+        flash("Nom et identifiant Diyanet obligatoires.", "error")
+    elif db.query("SELECT 1 FROM cities WHERE name = %s", (name,), one=True):
+        flash("Cette ville existe déjà.", "error")
+    else:
+        db.execute("INSERT INTO cities (name, diyanet_id) VALUES (%s, %s)", (name, diyanet_id))
+        db.audit("city_added", details={"name": name, "diyanet_id": diyanet_id})
+        flash(f"{name} ajoutée. Clique sur « Mettre à jour » pour récupérer ses horaires.")
+    return redirect(url_for("web.cities"))
+
+
+@bp.post("/admin/cities/<int:city_id>/delete")
+@admin_required
+def city_delete(city_id):
+    if db.query("SELECT 1 FROM devices WHERE city_id = %s", (city_id,), one=True):
+        flash("Des appareils utilisent encore cette ville.", "error")
+    else:
+        db.execute("DELETE FROM cities WHERE id = %s", (city_id,))
+        db.audit("city_deleted", details={"city_id": city_id})
+    return redirect(url_for("web.cities"))
+
+
+@bp.post("/admin/cities/refresh")
+@admin_required
+def cities_refresh():
+    report = diyanet.refresh_all()
+    db.audit("prayer_times_refresh", details=report)
+    for city, status in report.items():
+        flash(f"{city} : {status}", "error" if status.startswith("échec") else "info")
+    if not report:
+        flash("Aucune ville configurée.", "error")
+    return redirect(url_for("web.cities"))
+
+
+# --------------------------------------------------------------------------- admin : agent Pi
+
+@bp.get("/admin/agent")
+@admin_required
+def agent():
+    release = db.query("SELECT * FROM agent_release WHERE id = 1", one=True)
+    devices = db.query("SELECT name, last_report FROM devices ORDER BY name")
+    return render_template("agent.html", release=release, devices=devices, backend=blob.backend())
+
+
+def _set_agent_release(version, url, sha256):
+    db.execute(
+        """INSERT INTO agent_release (id, version, url, sha256, created_by) VALUES (1, %s, %s, %s, %s)
+           ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, url = EXCLUDED.url,
+             sha256 = EXCLUDED.sha256, created_by = EXCLUDED.created_by, created_at = now()""",
+        (version, url, sha256, g.user["id"]),
+    )
+    db.audit("agent_release", details={"version": version, "sha256": sha256})
+
+
+@bp.post("/admin/agent/register")
+@admin_required
+def agent_register():
+    data = request.get_json(silent=True) or {}
+    version = str(data.get("version", "")).strip()
+    sha256 = str(data.get("sha256", "")).lower()
+    if (not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version) or not SHA256_RE.match(sha256)
+            or not AGENT_PATH_RE.match(data.get("pathname", "")) or not _valid_blob_url(data.get("url", ""))):
+        return jsonify(ok=False, error="données invalides"), 400
+    _set_agent_release(version, data["url"], sha256)
+    return jsonify(ok=True)
+
+
+@bp.post("/admin/agent/upload-local")
+@admin_required
+def agent_upload_local():
+    if blob.backend() != "local":
+        abort(404)
+    version = request.form.get("version", "").strip()
+    f = request.files.get("file")
+    if not f or not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
+        flash("Version ou fichier invalide.", "error")
+        return redirect(url_for("web.agent"))
+    pathname, sha256, _ = blob.save_local(f"agent/namaz-vakti-{version}.py", f.stream)
+    _set_agent_release(version, url_for("web.local_blob", path=pathname, _external=True), sha256)
+    flash(f"Agent {version} publié.")
+    return redirect(url_for("web.agent"))
+
+
+@bp.post("/admin/agent/clear")
+@admin_required
+def agent_clear():
+    db.execute("DELETE FROM agent_release WHERE id = 1")
+    db.audit("agent_release_cleared")
+    flash("Plus aucune mise à jour d'agent n'est proposée aux Pis.")
+    return redirect(url_for("web.agent"))
+
+
+# --------------------------------------------------------------------------- admin : journal
+
+@bp.get("/admin/audit")
+@admin_required
+def audit_log():
+    rows = db.query(
+        """SELECT a.*, d.name AS device_name FROM audit_log a LEFT JOIN devices d ON d.id = a.device_id
+           ORDER BY a.at DESC LIMIT 300""")
+    return render_template("audit.html", rows=rows)

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Nouveau Pi{% endblock %}
+{% block content %}
+<form method="post" class="card narrow">
+  <h1>Déclarer un Pi</h1>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Nom <input name="name" required placeholder="ex. mosquee-chateaudun"></label>
+  <label>Ville
+    <select name="city_id"><option value="">— aucune —</option>
+      {% for c in cities %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button>Créer</button>
+  <p class="muted">Le jeton du Pi s'affichera une seule fois à l'étape suivante.</p>
+</form>
+{% endblock %}

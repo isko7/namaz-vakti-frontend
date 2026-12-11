@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Bibliothèque MP3{% endblock %}
+{% block content %}
+<h1>Bibliothèque MP3</h1>
+<section class="card">
+  <h2>Ajouter un MP3</h2>
+  {% if backend == 'vercel' %}
+  <form id="audio-upload" class="row">
+    <select name="category" required>{% for c in categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".mp3,audio/mpeg" multiple required>
+    <button>Envoyer</button>
+  </form>
+  <div id="upload-progress"></div>
+  {% else %}
+  <form method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="category" required>{% for c in categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".mp3,audio/mpeg" required>
+    <button>Envoyer</button>
+  </form>
+  <p class="muted">Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).</p>
+  {% endif %}
+  <p class="muted">Un fichier du même nom dans la même catégorie remplace l'ancien : les Pis téléchargeront la nouvelle version.</p>
+</section>
+
+{% for c in categories %}
+<section class="card">
+  <h2>{{ labels[c] }} <span class="muted">({{ c }})</span></h2>
+  <table class="compact">
+    <thead><tr><th>Fichier</th><th>Taille</th><th>SHA-256</th><th>Ajouté</th><th></th></tr></thead>
+    <tbody>
+    {% for f in files if f.category == c %}
+      <tr>
+        <td><a href="{{ f.url }}" target="_blank" rel="noopener">{{ f.name }}</a></td>
+        <td>{{ f.size | filesize }}</td>
+        <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
+        <td>{{ f.created_at | local }}</td>
+        <td><form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
+                  onsubmit="return confirm('Supprimer {{ f.name }} ? Les Pis l\'effaceront.')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form></td>
+      </tr>
+    {% else %}<tr><td colspan="5" class="muted">Aucun fichier.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}{% if backend == 'vercel' %}
+<script type="module">
+  import { uploadToBlob } from "{{ url_for('static', filename='upload.js') }}";
+  const form = document.getElementById("audio-upload");
+  const out = document.getElementById("upload-progress");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const category = form.category.value;
+    form.querySelector("button").disabled = true;
+    for (const file of form.file.files) {
+      const line = document.createElement("div");
+      out.appendChild(line);
+      try {
+        await uploadToBlob({
+          file, folder: `audio/${category}`, registerUrl: "{{ url_for('web.audio_register') }}",
+          tokenUrl: "{{ url_for('web.blob_token') }}", extra: { category },
+          onStatus: (msg) => { line.textContent = `${file.name} : ${msg}`; },
+        });
+      } catch (err) {
+        line.textContent = `${file.name} : échec — ${err.message}`;
+        line.className = "flash error";
+      }
+    }
+    location.reload();
+  });
+</script>
+{% endif %}{% endblock %}

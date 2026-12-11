@@ -1,0 +1,98 @@
+"""Récupération des horaires de prière depuis l'API Diyanet (awqatsalah), remplace le script PHP d'OVH."""
+import os
+from datetime import datetime, timezone
+
+import requests
+
+from . import db
+
+API_BASE = os.environ.get("DIYANET_API_BASE", "https://awqatsalah.diyanet.gov.tr")
+AUTH_PATH = os.environ.get("DIYANET_AUTH_PATH", "/Auth/Login")
+TIME_KEYS = ("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")
+
+
+class DiyanetError(Exception):
+    pass
+
+
+def authenticate():
+    email = os.environ.get("DIYANET_EMAIL")
+    password = os.environ.get("DIYANET_PASSWORD")
+    if not email or not password:
+        raise DiyanetError("DIYANET_EMAIL / DIYANET_PASSWORD non configurés")
+    resp = requests.post(
+        API_BASE + AUTH_PATH,
+        json={"email": email, "password": password},
+        headers={"accept": "application/json"},
+        timeout=20,
+    )
+    if not resp.ok:
+        raise DiyanetError(f"authentification refusée (HTTP {resp.status_code})")
+    data = resp.json().get("data") or {}
+    token = data.get("accessToken")
+    if not token:
+        raise DiyanetError("pas d'accessToken dans la réponse d'authentification")
+    return token
+
+
+def parse_weekly(entries):
+    """[{gregorianDateShort: '11.12.2026', fajr: '06:45', ...}] -> {date: {fajr: ..}}"""
+    out = {}
+    for entry in entries or []:
+        try:
+            day = datetime.strptime(entry["gregorianDateShort"], "%d.%m.%Y").date()
+            out[day] = {k: entry[k][:5] for k in TIME_KEYS}
+        except (KeyError, ValueError, TypeError):
+            continue
+    return out
+
+
+def fetch_city(token, city):
+    resp = requests.get(
+        f"{API_BASE}/api/PrayerTime/Weekly/{city['diyanet_id']}",
+        headers={"accept": "application/json", "Authorization": f"Bearer {token}"},
+        timeout=20,
+    )
+    if not resp.ok:
+        raise DiyanetError(f"HTTP {resp.status_code}")
+    days = parse_weekly(resp.json().get("data"))
+    if not days:
+        raise DiyanetError("réponse sans horaires exploitables")
+    for day, times in days.items():
+        db.execute(
+            """INSERT INTO prayer_times (city_id, day, times) VALUES (%s, %s, %s)
+               ON CONFLICT (city_id, day) DO UPDATE SET times = EXCLUDED.times""",
+            (city["id"], day, db.jsonb(times)),
+        )
+    return len(days)
+
+
+def refresh_all(city_ids=None):
+    """Met à jour les villes (toutes, ou celles demandées). Retourne un rapport par ville."""
+    cities = db.query("SELECT * FROM cities ORDER BY name")
+    if city_ids is not None:
+        cities = [c for c in cities if c["id"] in city_ids]
+    report = {}
+    if not cities:
+        return report
+    try:
+        token = authenticate()
+    except (DiyanetError, requests.RequestException) as e:
+        for c in cities:
+            report[c["name"]] = f"échec : {e}"
+        return report
+    for city in cities:
+        try:
+            n = fetch_city(token, city)
+            status = f"ok ({n} jours)"
+        except (DiyanetError, requests.RequestException, ValueError) as e:
+            status = f"échec : {e}"
+        db.execute(
+            "UPDATE cities SET last_fetch_at = %s, last_fetch_status = %s WHERE id = %s",
+            (datetime.now(timezone.utc), status, city["id"]),
+        )
+        db.commit()
+        report[city["name"]] = status
+    # On garde un mois d'historique, pas plus.
+    db.execute("DELETE FROM prayer_times WHERE day < current_date - 30")
+    return report
