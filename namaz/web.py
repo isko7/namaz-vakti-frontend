@@ -419,6 +419,10 @@ def blob_token():
     if body.get("type") != "blob.generate-client-token":
         abort(400)
     pathname = (body.get("payload") or {}).get("pathname", "")
+    try:
+        blob.check_token()
+    except blob.BlobConfigError as e:
+        return jsonify(error=str(e)), 500
     if AUDIO_PATH_RE.match(pathname):
         token = blob.generate_client_token(pathname, blob.MAX_AUDIO_BYTES, ["audio/mpeg", "audio/mp3"])
     elif AGENT_PATH_RE.match(pathname):
