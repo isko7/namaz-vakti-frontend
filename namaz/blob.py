@@ -29,8 +29,11 @@ def rw_token():
 
 
 def backend():
-    """'vercel' si un jeton Blob est configuré, sinon 'local' (développement uniquement)."""
-    return "vercel" if rw_token() else "local"
+    """'vercel' si un jeton Blob est configuré ; sur Vercel sans jeton, 'unconfigured'
+    (le disque y est en lecture seule) ; sinon 'local' (développement uniquement)."""
+    if rw_token():
+        return "vercel"
+    return "unconfigured" if os.environ.get("VERCEL") else "local"
 
 
 def safe_name(name):
