@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Comptes{% endblock %}
+{% block content %}
+<h1>Comptes</h1>
+<table>
+  <thead><tr><th>Identifiant</th><th>Rôle</th><th>État</th><th>Dernière connexion</th><th>Appareils</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for u in users %}
+  <tr>
+    <td><strong>{{ u.username }}</strong>{% if u.id == current_user.id %} <span class="muted">(toi)</span>{% endif %}
+      {% if u.must_change_password %}<br><span class="muted">doit changer son mot de passe</span>{% endif %}</td>
+    <td>
+      <form method="post" action="{{ url_for('web.user_role', user_id=u.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="role" onchange="this.form.submit()">
+          <option value="user" {% if u.role == 'user' %}selected{% endif %}>utilisateur</option>
+          <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+        </select>
+      </form>
+    </td>
+    <td>{% if u.active %}<span class="badge ok">actif</span>{% else %}<span class="badge bad">désactivé</span>{% endif %}
+      {% if u.locked_until %}<span class="muted">verrouillé jusqu'à {{ u.locked_until | local('%H:%M') }}</span>{% endif %}</td>
+    <td>{{ u.last_login_at | local }}</td>
+    <td>
+      {% if u.role == 'admin' %}<span class="muted">tous</span>{% else %}
+      <details><summary>{{ (devices_by_user.get(u.id) or ['aucun']) | join(', ') }}</summary>
+        <form method="post" action="{{ url_for('web.user_devices', user_id=u.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% for d in devices %}<label class="check"><input type="checkbox" name="device_ids" value="{{ d.id }}" {% if d.id in assigned.get(u.id, ()) %}checked{% endif %}> {{ d.name }}</label>{% endfor %}
+          <button>Enregistrer</button>
+        </form>
+      </details>{% endif %}
+    </td>
+    <td class="actions">
+      <form method="post" action="{{ url_for('web.user_toggle_active', user_id=u.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if u.active %}<input type="hidden" name="active" value="0"><button class="link">désactiver</button>
+        {% else %}<input type="hidden" name="active" value="1"><button class="link">réactiver</button>{% endif %}
+      </form>
+      <form method="post" action="{{ url_for('web.user_reset_password', user_id=u.id) }}" class="inline"
+            onsubmit="return confirm('Générer un mot de passe temporaire pour {{ u.username }} ?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">réinitialiser le mot de passe</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<form method="post" action="{{ url_for('web.user_new') }}" class="card">
+  <h2>Nouveau compte</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="row">
+    <label>Identifiant <input name="username" required pattern="[a-zA-Z0-9._-]{3,40}"></label>
+    <label>Rôle <select name="role"><option value="user">utilisateur</option><option value="admin">admin</option></select></label>
+  </div>
+  <p>Appareils attribués (utilisateur simple) :
+    {% for d in devices %}<label class="check"><input type="checkbox" name="device_ids" value="{{ d.id }}"> {{ d.name }}</label>{% endfor %}</p>
+  <button>Créer</button>
+  <p class="muted">Un mot de passe temporaire s'affichera une seule fois ; il devra être changé à la première connexion.</p>
+</form>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Appareils{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>Appareils</h1>
+  {% if is_admin() %}<a class="button" href="{{ url_for('web.device_new') }}">+ Déclarer un Pi</a>{% endif %}
+</div>
+{% if not rows %}
+  <p class="muted">{% if is_admin() %}Aucun appareil pour l'instant.{% else %}Aucun appareil ne t'a été attribué.{% endif %}</p>
+{% else %}
+<table>
+  <thead><tr><th>Appareil</th><th>État</th><th>Dernier contact</th><th>Synchro</th><th>Dernier MP3 joué</th><th>Disque</th><th>Temp.</th><th>Agent</th></tr></thead>
+  <tbody>
+  {% for d, st in rows %}
+    {% set s = st.status %}
+    <tr>
+      <td><a href="{{ url_for('web.device_detail', device_id=d.id) }}"><strong>{{ d.name }}</strong></a>{% if d.revoked %} <span class="badge bad">révoqué</span>{% endif %}</td>
+      <td>{% if st.never_seen %}<span class="badge">jamais vu</span>{% elif st.online %}<span class="badge ok">en ligne</span>{% else %}<span class="badge bad">hors ligne</span>{% endif %}</td>
+      <td>{{ d.last_seen_at | ago }}</td>
+      <td>{% if st.never_seen %}—{% elif st.synced %}<span class="badge ok">à jour</span>{% else %}<span class="badge warn">en attente</span>{% endif %}</td>
+      <td>{% if s.last_played %}{{ s.last_played.file }} <span class="muted">({{ s.last_played.event }}, {{ s.last_played.at | local('%d/%m %H:%M') }})</span>{% else %}—{% endif %}</td>
+      <td>{% if s.disk_free %}{{ s.disk_free | filesize }}{% else %}—{% endif %}</td>
+      <td>{% if s.cpu_temp %}{{ s.cpu_temp }} °C{% else %}—{% endif %}</td>
+      <td>{{ st.report.agent_version or '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

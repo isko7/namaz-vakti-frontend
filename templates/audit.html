@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Journal{% endblock %}
+{% block content %}
+<h1>Journal des actions</h1>
+<table class="compact">
+  <thead><tr><th>Quand</th><th>Qui</th><th>Action</th><th>Appareil</th><th>Détails</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr><td>{{ r.at | local('%d/%m/%Y %H:%M:%S') }}</td><td>{{ r.username or '—' }}</td><td>{{ r.action }}</td>
+      <td>{{ r.device_name or '—' }}</td><td><code class="details">{{ r.details | tojson if r.details else '' }}</code></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Rien pour l'instant.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

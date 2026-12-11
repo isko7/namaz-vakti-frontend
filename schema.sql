@@ -1,0 +1,100 @@
+-- Namaz Vakti - schéma Postgres (Neon).
+-- Idempotent : peut être relancé sans casser l'existant (python manage.py init-db).
+
+CREATE TABLE IF NOT EXISTS users (
+    id                    SERIAL PRIMARY KEY,
+    username              TEXT NOT NULL UNIQUE,
+    password_hash         TEXT NOT NULL,
+    role                  TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+    active                BOOLEAN NOT NULL DEFAULT TRUE,
+    must_change_password  BOOLEAN NOT NULL DEFAULT TRUE,
+    -- Incrémenté à chaque désactivation / reset : invalide toutes les sessions en cours.
+    session_version       INTEGER NOT NULL DEFAULT 1,
+    failed_logins         INTEGER NOT NULL DEFAULT 0,
+    locked_until          TIMESTAMPTZ,
+    last_login_at         TIMESTAMPTZ,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS cities (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,          -- ex. "chateaudun"
+    diyanet_id  INTEGER NOT NULL,              -- id ville de l'API awqatsalah
+    last_fetch_at     TIMESTAMPTZ,
+    last_fetch_status TEXT
+);
+
+CREATE TABLE IF NOT EXISTS prayer_times (
+    city_id   INTEGER NOT NULL REFERENCES cities(id) ON DELETE CASCADE,
+    day       DATE NOT NULL,
+    times     JSONB NOT NULL,                  -- {fajr, sunrise, dhuhr, asr, maghrib, isha} en "HH:MM"
+    PRIMARY KEY (city_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS audio_files (
+    id          SERIAL PRIMARY KEY,
+    category    TEXT NOT NULL CHECK (category IN ('sabah', 'aksam', 'ezan', 'bird', 'alert10', 'alert45')),
+    name        TEXT NOT NULL,                 -- nom du fichier sur le Pi
+    url         TEXT NOT NULL,                 -- URL publique (Vercel Blob)
+    pathname    TEXT NOT NULL,
+    sha256      TEXT NOT NULL,
+    size        BIGINT NOT NULL,
+    deleted     BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by  INTEGER REFERENCES users(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS audio_files_cat_name ON audio_files (category, name) WHERE NOT deleted;
+
+CREATE TABLE IF NOT EXISTS devices (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,
+    token_hash  TEXT NOT NULL UNIQUE,          -- sha256 du jeton, le jeton n'est jamais stocké
+    city_id     INTEGER REFERENCES cities(id),
+    -- {"alert10": bool, "alert45": bool, "playlists": {"sabah": [ids] | null, ...}}
+    settings    JSONB NOT NULL DEFAULT '{"alert10": true, "alert45": true, "playlists": {}}',
+    revoked     BOOLEAN NOT NULL DEFAULT FALSE,
+    last_seen_at TIMESTAMPTZ,
+    last_report  JSONB,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS user_devices (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    device_id  INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, device_id)
+);
+
+CREATE TABLE IF NOT EXISTS commands (
+    id          UUID PRIMARY KEY,
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    type        TEXT NOT NULL CHECK (type IN ('reboot', 'restart', 'play_next', 'play_now')),
+    payload     JSONB NOT NULL DEFAULT '{}',
+    created_by  INTEGER REFERENCES users(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at  TIMESTAMPTZ NOT NULL,
+    status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'done', 'failed', 'cancelled', 'expired')),
+    acked_at    TIMESTAMPTZ,
+    result      TEXT
+);
+CREATE INDEX IF NOT EXISTS commands_pending ON commands (device_id) WHERE status = 'pending';
+
+-- Une seule ligne : la version de l'agent Pi à déployer (mise à jour à distance).
+CREATE TABLE IF NOT EXISTS agent_release (
+    id          INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    version     TEXT NOT NULL,
+    url         TEXT NOT NULL,
+    sha256      TEXT NOT NULL,
+    created_by  INTEGER REFERENCES users(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id         BIGSERIAL PRIMARY KEY,
+    at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    username   TEXT,
+    action     TEXT NOT NULL,
+    device_id  INTEGER REFERENCES devices(id) ON DELETE SET NULL,
+    details    JSONB
+);
+CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at DESC);
