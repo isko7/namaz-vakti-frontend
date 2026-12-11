@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Villes{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>Villes et horaires</h1>
+  <form method="post" action="{{ url_for('web.cities_refresh') }}" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Mettre à jour maintenant</button></form>
+</div>
+<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (cron Vercel). Chaque Pi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
+<table>
+  <thead><tr><th>Ville</th><th>ID Diyanet</th><th>Horaires connus jusqu'au</th><th>Dernière récupération</th><th>Appareils</th><th></th></tr></thead>
+  <tbody>
+  {% for c in cities %}
+    <tr>
+      <td><strong>{{ c.name }}</strong></td><td>{{ c.diyanet_id }}</td>
+      <td>{{ c.last_day.strftime('%d/%m/%Y') if c.last_day else '—' }}</td>
+      <td>{{ c.last_fetch_at | local }} <span class="muted">{{ c.last_fetch_status or '' }}</span></td>
+      <td>{{ c.devices }}</td>
+      <td>{% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}</td>
+    </tr>
+  {% else %}<tr><td colspan="6" class="muted">Aucune ville.</td></tr>{% endfor %}
+  </tbody>
+</table>
+<form method="post" action="{{ url_for('web.city_new') }}" class="card row">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Nom <input name="name" required placeholder="chateaudun"></label>
+  <label>ID ville Diyanet <input name="diyanet_id" type="number" required></label>
+  <button>Ajouter</button>
+</form>
+{% endblock %}

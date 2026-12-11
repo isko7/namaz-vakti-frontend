@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Agent Pi{% endblock %}
+{% block content %}
+<h1>Mise à jour de l'agent Pi</h1>
+<section class="card">
+  <h2>Version proposée aux Pis</h2>
+  {% if release %}
+    <p><strong>{{ release.version }}</strong> — publiée le {{ release.created_at | local }} — <code>{{ release.sha256[:16] }}…</code></p>
+    <form method="post" action="{{ url_for('web.agent_clear') }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Ne plus proposer de mise à jour</button></form>
+  {% else %}<p class="muted">Aucune. Les Pis gardent leur version actuelle.</p>{% endif %}
+  <p class="muted">Un Pi dont la version diffère télécharge le script, vérifie son checksum et sa syntaxe, garde l'ancien en sauvegarde, puis redémarre le service.</p>
+</section>
+<section class="card">
+  <h2>Publier une version</h2>
+  {% if backend == 'vercel' %}
+  <form id="agent-upload" class="row">
+    <label>Version <input name="version" required pattern="[0-9A-Za-z._-]{1,30}" placeholder="2.0.1"></label>
+    <input type="file" name="file" accept=".py" required>
+    <button>Publier</button>
+  </form>
+  <div id="upload-progress"></div>
+  {% else %}
+  <form method="post" action="{{ url_for('web.agent_upload_local') }}" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Version <input name="version" required pattern="[0-9A-Za-z._-]{1,30}"></label>
+    <input type="file" name="file" accept=".py" required>
+    <button>Publier</button>
+  </form>
+  {% endif %}
+  <p class="muted">La version doit correspondre à la constante <code>AGENT_VERSION</code> du script, sinon les Pis le retéléchargeront en boucle.</p>
+</section>
+<section class="card">
+  <h2>Versions en service</h2>
+  <table class="compact"><tbody>
+  {% for d in devices %}<tr><td>{{ d.name }}</td><td>{{ (d.last_report or {}).get('agent_version') or '—' }}</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}
+{% block scripts %}{% if backend == 'vercel' %}
+<script type="module">
+  import { uploadToBlob } from "{{ url_for('static', filename='upload.js') }}";
+  const form = document.getElementById("agent-upload");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const out = document.getElementById("upload-progress");
+    const version = form.version.value.trim();
+    try {
+      await uploadToBlob({
+        file: form.file.files[0], folder: "agent", fileName: `namaz-vakti-${version}.py`,
+        registerUrl: "{{ url_for('web.agent_register') }}", tokenUrl: "{{ url_for('web.blob_token') }}",
+        extra: { version }, onStatus: (m) => { out.textContent = m; },
+      });
+      location.reload();
+    } catch (err) { out.textContent = `Échec — ${err.message}`; out.className = "flash error"; }
+  });
+</script>
+{% endif %}{% endblock %}
