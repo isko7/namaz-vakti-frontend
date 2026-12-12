@@ -1,5 +1,11 @@
 {
-  "crons": [
-    { "path": "/api/cron/prayer-times", "schedule": "17 1 * * *" }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "prayer-times": {
+      "schedule": "17 2 * * *",
+      "timezone": "Europe/Paris",
+      "path": "/api/cron/prayer-times",
+      "requestMethod": "GET"
+    }
+  }
 }

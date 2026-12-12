@@ -120,7 +120,10 @@ def device_sync():
 
 @bp.get("/cron/prayer-times")
 def cron_prayer_times():
-    """Appelé une fois par jour par le cron Vercel (vercel.json). Protégé par CRON_SECRET."""
+    """Appelé une fois par jour par le schedule Vercel « prayer-times » (vercel.json, cible `path`).
+
+    La route est publique : elle n'accepte que l'en-tête `Authorization: Bearer $CRON_SECRET`
+    envoyé par Vercel. Idempotente (upsert des horaires) : une exécution en double est sans effet."""
     secret = os.environ.get("CRON_SECRET", "")
     sent = request.headers.get("Authorization", "")
     if not secret or not hmac.compare_digest(sent, f"Bearer {secret}"):

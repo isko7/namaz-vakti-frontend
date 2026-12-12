@@ -34,7 +34,7 @@ Les droits sont vérifiés côté serveur à chaque action. Un compte désactiv�
    ```
 5. Connecte-toi, ajoute les MP3 (page **MP3**) et déclare les Pis (page **Appareils**).
 
-Le cron (`vercel.json`) récupère les horaires une fois par jour, vers 01:17 UTC, ce qui est compatible avec le plan Hobby. Chaque Pi reçoit environ une semaine d'avance.
+Les horaires sont récupérés par le **schedule Vercel** `prayer-times` (`vercel.json`, section `schedules`), tous les jours à 02:17 heure de Paris. Sur le plan Hobby, Vercel ajoute toujours jusqu'à 15 min d'écart (jitter). Chaque Pi reçoit environ une semaine d'avance, ce décalage n'a donc pas d'importance. Le schedule appelle `GET /api/cron/prayer-times`, protégé par `CRON_SECRET` : cette variable est **obligatoire**, sinon chaque exécution est refusée (401). Suivi et exécution manuelle : Vercel → projet → **Schedules** (« Run Schedule »), ou `vercel schedules invoke prayer-times`.
 
 ## Mise à jour des Pis depuis GitHub
 
