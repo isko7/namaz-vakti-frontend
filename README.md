@@ -36,6 +36,12 @@ Les droits sont vérifiés côté serveur à chaque action. Un compte désactiv�
 
 Le cron (`vercel.json`) récupère les horaires une fois par jour, vers 01:17 UTC, ce qui est compatible avec le plan Hobby. Chaque Pi reçoit environ une semaine d'avance.
 
+## Mise à jour des Pis depuis GitHub
+
+Sur la page **Agent Pi**, le bouton **Publier cette version sur les Pis** récupère le `pi/namaz-vakti.py` du dernier commit de `main` sur `isko7/namaz-vakti`. Il lit sa version (`AGENT_VERSION`), vérifie que le script compile et calcule son SHA-256. Les Pis le téléchargent ensuite directement depuis GitHub, à l'URL de ce commit précis. Un push ultérieur sur `main` ne déploie donc rien tant que tu n'as pas recliqué.
+
+Pour livrer une nouvelle version, augmente `AGENT_VERSION` dans le script, fusionne dans `main`, puis publie depuis la page. Variables optionnelles : `AGENT_REPO`, `AGENT_BRANCH`, `AGENT_PATH`, et `GITHUB_TOKEN` (seulement si le dépôt devient privé, à condition que les Pis puissent aussi télécharger le fichier).
+
 ## Upload des MP3
 
 Le navigateur envoie le fichier directement à Vercel Blob, sans passer par la limite de 4,5 Mo des fonctions. Flask délivre seulement un jeton limité au chemin, à la taille (50 Mo) et au type audio. Le navigateur calcule le SHA-256 et Flask l'enregistre. Le Pi le vérifie après téléchargement. Un fichier envoyé avec le même nom dans la même catégorie remplace l'ancien.

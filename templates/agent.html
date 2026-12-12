@@ -12,7 +12,25 @@
   <p class="muted">Un Pi dont la version diffère télécharge le script, vérifie son checksum et sa syntaxe, garde l'ancien en sauvegarde, puis redémarre le service.</p>
 </section>
 <section class="card">
-  <h2>Publier une version</h2>
+  <h2>Depuis GitHub ({{ repo }}, branche {{ branch }})</h2>
+  {% if latest %}
+    <p>Dernier commit : <code>{{ latest.commit[:7] }}</code> — {{ latest.commit_message }}
+      <span class="muted">({{ latest.commit_date | local }})</span><br>
+      Version dans le script : <strong>{{ latest.version }}</strong>
+      {% if release and release.sha256 == latest.sha256 %}<span class="badge ok">déjà publiée</span>
+      {% elif release and release.version == latest.version %}<span class="badge warn">même numéro de version, contenu différent</span>{% endif %}</p>
+    <form method="post" action="{{ url_for('web.agent_publish_github') }}" onsubmit="return confirm('Publier l\'agent {{ latest.version }} sur tous les Pis ?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="commit" value="{{ latest.commit }}">
+      <button>Publier cette version sur les Pis</button>
+    </form>
+    {% if release and release.version == latest.version and release.sha256 != latest.sha256 %}
+    <p class="muted">Les Pis déjà en {{ latest.version }} ne se mettront pas à jour : augmente <code>AGENT_VERSION</code> dans le script avant de publier.</p>{% endif %}
+  {% else %}<p class="flash error">{{ latest_error }}</p>{% endif %}
+  <p class="muted">Les Pis téléchargent le script directement depuis GitHub, à ce commit précis : un push ultérieur sur {{ branch }} ne change rien tant que tu n'as pas republié.</p>
+</section>
+<section class="card">
+  <h2>Publier un fichier</h2>
   {% if backend == 'vercel' %}
   <form id="agent-upload" class="row">
     <label>Version <input name="version" required pattern="[0-9A-Za-z._-]{1,30}" placeholder="2.0.1"></label>
