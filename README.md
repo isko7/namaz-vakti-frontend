@@ -27,7 +27,7 @@ Les droits sont vérifiés côté serveur à chaque action. Un compte désactiv�
    ```bash
    pip install -r requirements.txt
    export DATABASE_URL='postgresql://...'
-   python manage.py init-db
+   python manage.py init-db          # ensuite, les nouvelles colonnes sont ajoutées automatiquement
    python manage.py create-admin ton-identifiant
    python manage.py add-city chateaudun <id_diyanet>   # ids de config/cities.ini sur OVH
    python manage.py refresh-times
@@ -50,7 +50,7 @@ Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Pis les tél
 // requête
 { "manifest_hash": "…", "agent_version": "2.0.0",
   "acks": [{ "id": "<uuid>", "status": "done|failed", "result": "…", "at": "…" }],
-  "status": { "last_played": {…}, "files_present": [1, 2], "disk_free": 123, "cpu_temp": 48.2, "errors": [], "log_tail": [] } }
+  "status": { "last_played": {…}, "files_present": [1, 2], "disk_free": 123, "cpu_temp": 48.2, "errors": [], "log_new": ["lignes de log depuis le dernier passage"] } }
 // réponse
 { "changed": false, "manifest_hash": "…", "poll_interval": 60 }
 { "changed": true,  "manifest_hash": "…", "manifest": {

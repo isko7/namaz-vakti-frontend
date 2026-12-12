@@ -40,7 +40,7 @@ dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0
 dt { color:var(--muted); } dd { margin:0; }
 pre { background:#1d2330; color:#e6e9ef; padding:12px; border-radius:8px; overflow:auto; }
 pre.secret { font-size:1rem; user-select:all; }
-pre.log { max-height:360px; font-size:.8rem; }
+pre.log { height:480px; font-size:.8rem; white-space:pre-wrap; word-break:break-word; }
 code.details { font-size:.78rem; word-break:break-all; }
 ul.errors { color:var(--bad); font-size:.88rem; }
 .playlists { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px; margin:10px 0; }

@@ -20,6 +20,8 @@
     <button>Publier</button>
   </form>
   <div id="upload-progress"></div>
+  {% elif backend == 'unconfigured' %}
+  <p class="flash error">Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.</p>
   {% else %}
   <form method="post" action="{{ url_for('web.agent_upload_local') }}" enctype="multipart/form-data" class="row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

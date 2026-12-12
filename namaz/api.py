@@ -13,6 +13,9 @@ from . import db, diyanet, manifest
 bp = Blueprint("api", __name__, url_prefix="/api")
 
 MAX_REPORT_BYTES = 64 * 1024
+MAX_LOG_LINES = 1000      # conservées par appareil
+MAX_LOG_BATCH = 500       # reçues par passage
+MAX_LINE_CHARS = 500
 
 
 def hash_token(token):
@@ -33,6 +36,17 @@ def authenticated_device():
     return device
 
 
+def _clean(value):
+    """Postgres refuse \\u0000 dans du JSON (ex. log du Pi vidé pendant l'écriture) : on l'enlève partout."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, dict):
+        return {_clean(str(k)): _clean(v) for k, v in value.items()}
+    return value
+
+
 def _valid_uuid(value):
     try:
         return str(uuid.UUID(str(value)))
@@ -45,7 +59,7 @@ def device_sync():
     """Un seul appel par passage du Pi : il envoie son compte-rendu et le hash de son manifeste,
     le serveur répond « rien de neuf » ou le nouveau manifeste."""
     device = authenticated_device()
-    body = request.get_json(silent=True) or {}
+    body = _clean(request.get_json(silent=True) or {})
 
     for ack in body.get("acks") or []:
         cid = _valid_uuid(ack.get("id"))
@@ -62,8 +76,27 @@ def device_sync():
         (device["id"],),
     )
 
+    status = body.get("status") or {}
+    if not isinstance(status, dict):
+        status = {}
+    new_lines = status.pop("log_new", None)       # agent >= 2.0.1 : seulement les nouvelles lignes
+    old_tail = status.pop("log_tail", None)        # agent 2.0.0 : les 30 dernières lignes
+    if isinstance(new_lines, list) and new_lines:
+        lines = [str(line)[:MAX_LINE_CHARS] for line in new_lines[-MAX_LOG_BATCH:]]
+        db.execute(
+            """UPDATE devices SET log_lines = (
+                 SELECT COALESCE(jsonb_agg(x ORDER BY o), '[]') FROM (
+                   SELECT x, o FROM jsonb_array_elements(log_lines || %s) WITH ORDINALITY AS t(x, o)
+                   ORDER BY o DESC LIMIT %s) last)
+               WHERE id = %s""",
+            (db.jsonb(lines), MAX_LOG_LINES, device["id"]),
+        )
+    elif isinstance(old_tail, list) and old_tail:
+        lines = [str(line)[:MAX_LINE_CHARS] for line in old_tail[-MAX_LOG_BATCH:]]
+        db.execute("UPDATE devices SET log_lines = %s WHERE id = %s", (db.jsonb(lines), device["id"]))
+
     report = {
-        "status": body.get("status") or {},
+        "status": status,
         "agent_version": body.get("agent_version"),
         "manifest_hash": body.get("manifest_hash"),
         "received_at": datetime.now(timezone.utc).isoformat(),

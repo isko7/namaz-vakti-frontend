@@ -147,6 +147,23 @@ def device_detail(device_id):
     return render_template("device.html", **ctx)
 
 
+@bp.get("/devices/<int:device_id>/logs")
+@admin_required
+def device_logs(device_id):
+    """Dernières lignes de log reçues du Pi (bouton « Rafraîchir » de la page appareil)."""
+    auth.device_or_403(device_id)
+    try:
+        n = max(10, min(int(request.args.get("n", 200)), 1000))
+    except ValueError:
+        n = 200
+    row = db.query("SELECT log_lines, last_seen_at FROM devices WHERE id = %s", (device_id,), one=True)
+    lines = (row["log_lines"] or [])[-n:]
+    last = row["last_seen_at"]
+    return jsonify(lines=lines, total=len(row["log_lines"] or []),
+                   last_seen=last.isoformat() if last else None,
+                   fetched_at=datetime.now(timezone.utc).isoformat())
+
+
 @bp.post("/devices/<int:device_id>/command")
 @login_required
 def device_command(device_id):
@@ -419,6 +436,10 @@ def blob_token():
     if body.get("type") != "blob.generate-client-token":
         abort(400)
     pathname = (body.get("payload") or {}).get("pathname", "")
+    try:
+        blob.check_token()
+    except blob.BlobConfigError as e:
+        return jsonify(error=str(e)), 500
     if AUDIO_PATH_RE.match(pathname):
         token = blob.generate_client_token(pathname, blob.MAX_AUDIO_BYTES, ["audio/mpeg", "audio/mp3"])
     elif AGENT_PATH_RE.match(pathname):

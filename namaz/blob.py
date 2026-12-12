@@ -24,13 +24,33 @@ MAX_AUDIO_BYTES = 50 * 1024 * 1024
 MAX_AGENT_BYTES = 2 * 1024 * 1024
 
 
+class BlobConfigError(Exception):
+    pass
+
+
 def rw_token():
-    return os.environ.get("BLOB_READ_WRITE_TOKEN", "")
+    # Tolère les espaces / guillemets ajoutés par erreur en copiant la valeur.
+    return os.environ.get("BLOB_READ_WRITE_TOKEN", "").strip().strip("'\"").strip()
+
+
+def check_token():
+    """Le jeton doit avoir la forme vercel_blob_rw_<storeId>_<secret>. Message sans révéler le secret."""
+    token = rw_token()
+    if re.fullmatch(r"vercel_blob_rw_[A-Za-z0-9]+_[A-Za-z0-9]+", token):
+        return token
+    raise BlobConfigError(
+        "BLOB_READ_WRITE_TOKEN n'a pas le format attendu « vercel_blob_rw_<id>_<secret> » "
+        f"(la valeur actuelle commence par « {token[:15]}… », {len(token)} caractères). "
+        "Recopie-le depuis Vercel → Storage → ton store Blob → .env.local, puis redéploie."
+    )
 
 
 def backend():
-    """'vercel' si un jeton Blob est configuré, sinon 'local' (développement uniquement)."""
-    return "vercel" if rw_token() else "local"
+    """'vercel' si un jeton Blob est configuré ; sur Vercel sans jeton, 'unconfigured'
+    (le disque y est en lecture seule) ; sinon 'local' (développement uniquement)."""
+    if rw_token():
+        return "vercel"
+    return "unconfigured" if os.environ.get("VERCEL") else "local"
 
 
 def safe_name(name):
@@ -40,11 +60,8 @@ def safe_name(name):
 
 
 def generate_client_token(pathname, maximum_size, allowed_content_types=None, valid_seconds=3600):
-    token = rw_token()
-    parts = token.split("_")
-    if len(parts) < 4 or not parts[3]:
-        raise RuntimeError("BLOB_READ_WRITE_TOKEN invalide")
-    store_id = parts[3]
+    token = check_token()
+    store_id = token.split("_")[3]
     payload_obj = {
         "pathname": pathname,
         "maximumSizeInBytes": maximum_size,

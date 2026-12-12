@@ -24,7 +24,11 @@ async function postJson(url, body) {
     body: JSON.stringify(body),
     credentials: "same-origin",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status} sur ${url}`);
+  if (!res.ok) {
+    let detail = "";
+    try { detail = (await res.json()).error || ""; } catch { /* réponse non JSON */ }
+    throw new Error(detail || `HTTP ${res.status} sur ${url}`);
+  }
   return res.json();
 }
 
