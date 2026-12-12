@@ -19,9 +19,18 @@ def connect():
     return psycopg.connect(database_url(), row_factory=dict_row)
 
 
+_schema_checked = False
+
+
 def get_db():
+    global _schema_checked
     if "db" not in g:
         g.db = connect()
+        if not _schema_checked:
+            # Une fois par instance (démarrage à froid) : schema.sql est idempotent,
+            # les nouvelles colonnes s'ajoutent donc sans relancer init-db.
+            init_schema(g.db)
+            _schema_checked = True
     return g.db
 
 

@@ -147,8 +147,48 @@
   </section>
 </div>
 
-{% if s.log_tail %}
-<section class="card"><h2>Derniers logs du Pi</h2><pre class="log">{{ s.log_tail | join('\n') }}</pre></section>
-{% endif %}
+<section class="card" id="logs" data-url="{{ url_for('web.device_logs', device_id=device.id) }}">
+  <div class="head">
+    <h2>Logs du Pi</h2>
+    <div class="row">
+      <label class="check">Lignes
+        <select id="log-n"><option>50</option><option selected>200</option><option>500</option><option>1000</option></select></label>
+      <label class="check"><input type="checkbox" id="log-auto"> Auto (15 s)</label>
+      <button type="button" id="log-refresh" class="secondary">↻ Rafraîchir</button>
+    </div>
+  </div>
+  <pre class="log" id="log-box">{{ (device.log_lines or [])[-200:] | join('\n') or 'Aucune ligne reçue pour l\'instant.' }}</pre>
+  <p class="muted" id="log-info">{{ (device.log_lines or []) | length }} lignes conservées (1000 max). Le Pi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).</p>
+</section>
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if is_admin() %}
+<script>
+(() => {
+  const box = document.getElementById("log-box"), info = document.getElementById("log-info");
+  const sel = document.getElementById("log-n"), auto = document.getElementById("log-auto");
+  const btn = document.getElementById("log-refresh"), url = document.getElementById("logs").dataset.url;
+  let timer = null;
+  const toBottom = () => { box.scrollTop = box.scrollHeight; };
+  async function refresh() {
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${url}?n=${sel.value}`, { credentials: "same-origin" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      box.textContent = d.lines.length ? d.lines.join("\n") : "Aucune ligne reçue pour l'instant.";
+      if (atBottom) toBottom();
+      const seen = d.last_seen ? new Date(d.last_seen).toLocaleTimeString("fr-FR") : "jamais";
+      info.textContent = `${d.lines.length} / ${d.total} lignes · dernier contact du Pi : ${seen} · rafraîchi à ${new Date(d.fetched_at).toLocaleTimeString("fr-FR")}`;
+    } catch (e) {
+      info.textContent = `Rafraîchissement impossible : ${e.message}`;
+    } finally { btn.disabled = false; }
+  }
+  btn.addEventListener("click", refresh);
+  sel.addEventListener("change", refresh);
+  auto.addEventListener("change", () => { clearInterval(timer); if (auto.checked) { refresh(); timer = setInterval(refresh, 15000); } });
+  toBottom();
+})();
+</script>
+{% endif %}{% endblock %}

@@ -98,3 +98,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
     details    JSONB
 );
 CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at DESC);
+
+-- v2 : historique des logs du Pi (les 1000 dernières lignes), alimenté par incréments.
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS log_lines JSONB NOT NULL DEFAULT '[]';
