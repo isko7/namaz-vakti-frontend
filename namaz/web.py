@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, manifest
+from . import auth, blob, db, diyanet, github, manifest
 from .api import hash_token
 from .auth import admin_required, login_required
 
@@ -606,17 +606,39 @@ def cities_refresh():
 def agent():
     release = db.query("SELECT * FROM agent_release WHERE id = 1", one=True)
     devices = db.query("SELECT name, last_report FROM devices ORDER BY name")
-    return render_template("agent.html", release=release, devices=devices, backend=blob.backend())
+    try:
+        latest, latest_error = github.latest_agent(), None
+    except github.GitHubError as e:
+        latest, latest_error = None, str(e)
+    return render_template("agent.html", release=release, devices=devices, backend=blob.backend(),
+                           latest=latest, latest_error=latest_error, repo=github.REPO, branch=github.BRANCH)
 
 
-def _set_agent_release(version, url, sha256):
+@bp.post("/admin/agent/publish-github")
+@admin_required
+def agent_publish_github():
+    try:
+        latest = github.latest_agent()
+    except github.GitHubError as e:
+        flash(str(e), "error")
+        return redirect(url_for("web.agent"))
+    if request.form.get("commit") and request.form["commit"] != latest["commit"]:
+        flash("La branche a changé depuis l'affichage de la page : vérifie la version et republie.", "error")
+        return redirect(url_for("web.agent"))
+    _set_agent_release(latest["version"], latest["url"], latest["sha256"],
+                       extra={"source": "github", "commit": latest["commit"], "message": latest["commit_message"]})
+    flash(f"Agent {latest['version']} (commit {latest['commit'][:7]}) publié : les Pis se mettront à jour au prochain passage.")
+    return redirect(url_for("web.agent"))
+
+
+def _set_agent_release(version, url, sha256, extra=None):
     db.execute(
         """INSERT INTO agent_release (id, version, url, sha256, created_by) VALUES (1, %s, %s, %s, %s)
            ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, url = EXCLUDED.url,
              sha256 = EXCLUDED.sha256, created_by = EXCLUDED.created_by, created_at = now()""",
         (version, url, sha256, g.user["id"]),
     )
-    db.audit("agent_release", details={"version": version, "sha256": sha256})
+    db.audit("agent_release", details={"version": version, "sha256": sha256, "url": url, **(extra or {})})
 
 
 @bp.post("/admin/agent/register")
