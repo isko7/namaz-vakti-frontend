@@ -55,7 +55,11 @@ def fetch_city(token, city):
     )
     if not resp.ok:
         raise DiyanetError(f"HTTP {resp.status_code}")
-    days = parse_weekly(resp.json().get("data"))
+    payload = resp.json()
+    # On garde la réponse brute (même inexploitable) pour pouvoir la consulter dans l'interface.
+    db.execute("UPDATE cities SET last_raw = %s, last_raw_at = now() WHERE id = %s",
+               (db.jsonb(payload), city["id"]))
+    days = parse_weekly(payload.get("data") if isinstance(payload, dict) else None)
     if not days:
         raise DiyanetError("réponse sans horaires exploitables")
     for day, times in days.items():

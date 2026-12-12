@@ -1,31 +1,47 @@
 {% extends "base.html" %}
+{% from "_times.html" import week_table %}
 {% block title %}Villes{% endblock %}
 {% block content %}
 <div class="head">
   <h1>Villes et horaires</h1>
   <form method="post" action="{{ url_for('web.cities_refresh') }}" class="inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Mettre à jour maintenant</button></form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>↻ Mettre à jour maintenant</button></form>
 </div>
-<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (cron Vercel). Chaque Pi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
-<table>
-  <thead><tr><th>Ville</th><th>ID Diyanet</th><th>Horaires connus jusqu'au</th><th>Dernière récupération</th><th>Appareils</th><th></th></tr></thead>
-  <tbody>
-  {% for c in cities %}
-    <tr>
-      <td><strong>{{ c.name }}</strong></td><td>{{ c.diyanet_id }}</td>
-      <td>{{ c.last_day.strftime('%d/%m/%Y') if c.last_day else '—' }}</td>
-      <td>{{ c.last_fetch_at | local }} <span class="muted">{{ c.last_fetch_status or '' }}</span></td>
-      <td>{{ c.devices }}</td>
-      <td>{% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}</td>
-    </tr>
-  {% else %}<tr><td colspan="6" class="muted">Aucune ville.</td></tr>{% endfor %}
-  </tbody>
-</table>
-<form method="post" action="{{ url_for('web.city_new') }}" class="card row">
+<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (schedule Vercel). Chaque Pi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
+
+{% for c in cities %}
+<section class="card city">
+  <div class="head">
+    <h2>{{ c.name }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
+    <div class="city-meta">
+      <span class="badge">{{ c.devices }} appareil{{ 's' if c.devices != 1 }}</span>
+      {% if c.last_fetch_status %}<span class="badge {{ 'bad' if c.last_fetch_status.startswith('échec') else 'ok' }}" title="{{ c.last_fetch_status }}">{{ c.last_fetch_status }}</span>{% endif %}
+      {% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline"
+            onsubmit="return confirm('Supprimer {{ c.name }} ?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}
+    </div>
+  </div>
+  <p class="muted">Dernière récupération : {{ c.last_fetch_at | local }} · horaires connus jusqu'au {{ c.last_day.strftime('%d/%m/%Y') if c.last_day else '—' }}</p>
+
+  {{ week_table(weeks[c.id]) }}
+
+  <details class="raw">
+    <summary>Dernier JSON récupéré{% if c.last_raw_at %} <span class="muted">({{ c.last_raw_at | local }})</span>{% endif %}</summary>
+    {% if c.last_raw %}<pre class="json">{{ c.last_raw | tojson(indent=2) }}</pre>
+    {% else %}<p class="muted">Rien pour l'instant : il apparaîtra après la prochaine récupération.</p>{% endif %}
+  </details>
+</section>
+{% else %}
+<p class="muted">Aucune ville.</p>
+{% endfor %}
+
+<form method="post" action="{{ url_for('web.city_new') }}" class="card">
+  <h2>Ajouter une ville</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Nom <input name="name" required placeholder="chateaudun"></label>
-  <label>ID ville Diyanet <input name="diyanet_id" type="number" required></label>
-  <button>Ajouter</button>
+  <div class="row">
+    <label>Nom <input name="name" required placeholder="chateaudun"></label>
+    <label>ID ville Diyanet <input name="diyanet_id" type="number" required></label>
+    <button>Ajouter</button>
+  </div>
 </form>
 {% endblock %}

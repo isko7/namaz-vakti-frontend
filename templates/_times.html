@@ -1,0 +1,26 @@
+{# Tableau des 7 prochains jours ; le vakit en cours est surligné par app.js (heure de Paris). #}
+{% macro week_table(week) %}
+{% if week %}
+<div class="week-status muted" aria-live="polite"></div>
+<div class="table-wrap">
+<table class="week">
+  <thead><tr><th>Jour</th>
+    <th title="Imsak (aube)">İmsak</th><th title="Lever du soleil">Güneş</th><th title="Midi">Öğle</th>
+    <th title="Après-midi">İkindi</th><th title="Coucher du soleil">Akşam</th><th title="Nuit">Yatsı</th></tr></thead>
+  <tbody>
+  {% for d in week %}
+    <tr data-date="{{ d.date }}">
+      <th scope="row"><span class="wd">{{ d.weekday }}</span> {{ d.day }}</th>
+      {% for key, name in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
+        <td data-time="{{ d.times.get(key, '') }}" data-name="{{ name }}">{{ d.times.get(key, '—') }}</td>
+      {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if week | length < 7 %}<p class="muted">Seulement {{ week | length }} jour(s) connu(s) : lance « Mettre à jour maintenant ».</p>{% endif %}
+{% else %}
+<p class="muted">Aucun horaire connu pour les prochains jours. Lance « Mettre à jour maintenant » sur la page Villes.</p>
+{% endif %}
+{% endmacro %}

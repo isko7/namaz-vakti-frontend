@@ -16,6 +16,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
+    DISPLAY_TIMEZONE=os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"),
     MAX_CONTENT_LENGTH=60 * 1024 * 1024,  # upload local (dev) ; sur Vercel les MP3 ne passent pas par Flask
 )
 if os.environ.get("VERCEL") and not os.environ.get("SECRET_KEY"):
