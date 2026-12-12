@@ -33,6 +33,17 @@ def authenticated_device():
     return device
 
 
+def _clean(value):
+    """Postgres refuse \\u0000 dans du JSON (ex. log du Pi vidé pendant l'écriture) : on l'enlève partout."""
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, dict):
+        return {_clean(str(k)): _clean(v) for k, v in value.items()}
+    return value
+
+
 def _valid_uuid(value):
     try:
         return str(uuid.UUID(str(value)))
@@ -45,7 +56,7 @@ def device_sync():
     """Un seul appel par passage du Pi : il envoie son compte-rendu et le hash de son manifeste,
     le serveur répond « rien de neuf » ou le nouveau manifeste."""
     device = authenticated_device()
-    body = request.get_json(silent=True) or {}
+    body = _clean(request.get_json(silent=True) or {})
 
     for ack in body.get("acks") or []:
         cid = _valid_uuid(ack.get("id"))
