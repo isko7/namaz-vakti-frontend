@@ -101,3 +101,7 @@ CREATE INDEX IF NOT EXISTS audit_log_at ON audit_log (at DESC);
 
 -- v2 : historique des logs du Pi (les 1000 dernières lignes), alimenté par incréments.
 ALTER TABLE devices ADD COLUMN IF NOT EXISTS log_lines JSONB NOT NULL DEFAULT '[]';
+
+-- v3 : dernière réponse brute de Diyanet par ville (affichée repliée dans la page Villes).
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS last_raw JSONB;
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS last_raw_at TIMESTAMPTZ;

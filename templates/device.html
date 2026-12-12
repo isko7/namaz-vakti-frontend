@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_times.html" import week_table %}
 {% block title %}{{ device.name }}{% endblock %}
 {% block content %}
 {% set s = st.status %}
@@ -19,7 +20,7 @@
       <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
       <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
       <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
-      <dt>Horaires du jour</dt><dd>{% if s.today_times %}{% for k, v in s.today_times.items() %}{{ k }} {{ v }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
+      <dt>Horaires du jour</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
       <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
       <dt>Température</dt><dd>{{ (s.cpu_temp ~ ' °C') if s.cpu_temp else '—' }}</dd>
       <dt>Uptime</dt><dd>{{ ((s.uptime // 3600) ~ ' h') if s.uptime else '—' }}</dd>
@@ -68,6 +69,14 @@
     </table>
   </section>
 </div>
+
+{% if city %}
+<section class="card">
+  <h2>Horaires — {{ city.name }} <span class="muted">· 7 prochains jours</span></h2>
+  {{ week_table(week) }}
+  <p class="muted">Horaires envoyés au Pi avec son manifeste.</p>
+</section>
+{% endif %}
 
 <section class="card">
   <h2>Fichiers du Pi</h2>

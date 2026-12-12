@@ -4,6 +4,7 @@ import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
@@ -61,6 +62,26 @@ def form_ids(field):
         except ValueError:
             pass
     return out
+
+
+WEEKDAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
+
+
+def local_today():
+    return datetime.now(DISPLAY_TZ).date()
+
+
+def week_times(city_id, days=7):
+    """Horaires des `days` prochains jours (à partir d'aujourd'hui, heure de Paris) pour une ville."""
+    if not city_id:
+        return []
+    rows = db.query(
+        "SELECT day, times FROM prayer_times WHERE city_id = %s AND day >= %s ORDER BY day LIMIT %s",
+        (city_id, local_today(), days),
+    )
+    return [{"date": r["day"].isoformat(), "weekday": WEEKDAYS[r["day"].weekday()],
+             "day": f"{r['day']:%d/%m}", "times": r["times"]} for r in rows]
 
 
 # --------------------------------------------------------------------------- session
@@ -136,8 +157,10 @@ def device_detail(device_id):
            WHERE c.device_id = %s ORDER BY c.created_at DESC LIMIT 20""",
         (device_id,),
     )
+    city = db.query("SELECT id, name FROM cities WHERE id = %s", (device["city_id"],), one=True) if device["city_id"] else None
     ctx = dict(device=device, st=status, files=files, present=present, playlists=playlists,
-               commands=commands, command_labels=COMMAND_LABELS)
+               commands=commands, command_labels=COMMAND_LABELS, city=city,
+               week=week_times(device["city_id"]))
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
@@ -554,7 +577,8 @@ def cities():
         """SELECT c.*, (SELECT max(day) FROM prayer_times p WHERE p.city_id = c.id) AS last_day,
                   (SELECT count(*) FROM devices d WHERE d.city_id = c.id) AS devices
            FROM cities c ORDER BY name""")
-    return render_template("cities.html", cities=rows)
+    weeks = {c["id"]: week_times(c["id"]) for c in rows}
+    return render_template("cities.html", cities=rows, weeks=weeks)
 
 
 @bp.post("/admin/cities/new")
