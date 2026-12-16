@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#11665a"/>
+  <g transform="translate(8 8)" fill="#ffffff">
+    <!-- croissant (même dessin que le logo du header, en plein) -->
+    <path d="M40 29A16 16 0 0 1 19 8a16 16 0 1 0 21 21z"/>
+    <!-- étoile -->
+    <path d="M34 4l1.5 3.4L39 8.6l-3.5 1.2L34 13.4l-1.5-3.6L29 8.6l3.5-1.2z"/>
+  </g>
+</svg>

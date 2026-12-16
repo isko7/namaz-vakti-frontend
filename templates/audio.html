@@ -24,14 +24,14 @@
   </form>
   <p class="muted">Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).</p>
   {% endif %}
-  <p class="muted">Un fichier du même nom dans la même catégorie remplace l'ancien : les Pis téléchargeront la nouvelle version.</p>
+  <p class="muted">Un fichier du même nom dans la même catégorie remplace l'ancien : les Raspis téléchargeront la nouvelle version.</p>
 </section>
 
 {% if backend != 'unconfigured' and files %}
 <section class="card">
   <h2>✂ Silence au début des fichiers</h2>
   <p class="muted">Certains MP3 commencent par plusieurs secondes de silence avant le premier « Allahu Akbar ». L'analyse se fait dans ton navigateur ;
-    la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Pis téléchargent la nouvelle version au prochain passage.
+    la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Raspis téléchargent la nouvelle version au prochain passage.
     Pour un seul fichier, utilise le bouton ✂ de sa ligne.</p>
   <button type="button" id="trim-scan" class="secondary">Analyser toute la bibliothèque</button>
   <div id="trim-results"></div>
@@ -53,7 +53,7 @@
         <td class="actions">{% if backend != 'unconfigured' %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
                 data-name="{{ f.name }}" data-category="{{ f.category }}" title="Couper le silence au début" aria-label="Couper le silence au début de {{ f.name }}">✂</button>{% endif %}
           <form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
-                  onsubmit="return confirm('Supprimer {{ f.name }} ? Les Pis l\'effaceront.')">
+                  onsubmit="return confirm('Supprimer {{ f.name }} ? Les Raspis l\'effaceront.')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form></td>
       </tr>
     {% else %}<tr><td colspan="5" class="muted">Aucun fichier.</td></tr>{% endfor %}

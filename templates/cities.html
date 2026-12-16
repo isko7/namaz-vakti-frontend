@@ -7,7 +7,7 @@
   <form method="post" action="{{ url_for('web.cities_refresh') }}" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>↻ Mettre à jour maintenant</button></form>
 </div>
-<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (schedule Vercel). Chaque Pi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
+<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (schedule Vercel). Chaque Raspi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
 
 {% for c in cities %}
 <section class="card city">
@@ -23,6 +23,13 @@
   </div>
   <p class="muted">Dernière récupération : {{ c.last_fetch_at | local }} · horaires connus jusqu'au {{ c.last_day.strftime('%d/%m/%Y') if c.last_day else '—' }}</p>
 
+  {% if fields[c.id] %}
+  <p class="muted diyanet-fields">Reçu de Diyanet :
+    {% for label, sample, n, total in fields[c.id] %}
+      <span class="badge {{ 'ok' if n == total else ('warn' if n else 'bad') }}" title="{{ n }} jour(s) sur {{ total }}">{{ label }} {{ '✓ ' ~ sample if sample else '✗ vide' }}{% if n and n < total %} ({{ n }}/{{ total }}){% endif %}</span>
+    {% endfor %}
+  </p>
+  {% elif c.last_fetch_at %}<p class="muted">Pas encore de JSON brut mémorisé : clique sur « Mettre à jour maintenant ».</p>{% endif %}
   {{ week_table(weeks[c.id]) }}
 
   <details class="raw">

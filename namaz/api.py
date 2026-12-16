@@ -1,4 +1,4 @@
-"""API machine : synchronisation des Pis et cron Vercel. Pas de session ni de CSRF ici."""
+"""API machine : synchronisation des Raspis et cron Vercel. Pas de session ni de CSRF ici."""
 import hashlib
 import hmac
 import json
@@ -37,7 +37,7 @@ def authenticated_device():
 
 
 def _clean(value):
-    """Postgres refuse \\u0000 dans du JSON (ex. log du Pi vidé pendant l'écriture) : on l'enlève partout."""
+    """Postgres refuse \\u0000 dans du JSON (ex. log de la Raspi vidé pendant l'écriture) : on l'enlève partout."""
     if isinstance(value, str):
         return value.replace("\x00", "")
     if isinstance(value, list):
@@ -56,7 +56,7 @@ def _valid_uuid(value):
 
 @bp.post("/device/sync")
 def device_sync():
-    """Un seul appel par passage du Pi : il envoie son compte-rendu et le hash de son manifeste,
+    """Un seul appel par passage de la Raspi : elle envoie son compte-rendu et le hash de son manifeste,
     le serveur répond « rien de neuf » ou le nouveau manifeste."""
     device = authenticated_device()
     body = _clean(request.get_json(silent=True) or {})

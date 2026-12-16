@@ -1,12 +1,12 @@
 # Namaz Vakti — interface web (Vercel)
 
 Flask sur Vercel, Postgres (Neon), MP3 dans Vercel Blob, horaires Diyanet récupérés par un cron.
-Les Raspberry Pi (dépôt `namaz-vakti`) viennent chercher leur manifeste ici. Le serveur ne contacte jamais les Pis.
+Les Raspberry Pi (dépôt `namaz-vakti`) viennent chercher leur manifeste ici. Le serveur ne contacte jamais les Raspis.
 
 ## Rôles
 
-- **Admin** : gère les comptes et choisit qui a accès à quels Pis. Gère aussi les appareils (déclaration, jeton, ville, alertes, playlists), la bibliothèque MP3, les villes, la version de l'agent et le journal.
-- **Utilisateur** : voit uniquement les Pis qui lui sont attribués. Il peut activer ou désactiver les MP3 de chacun, forcer un MP3 au prochain ezan, jouer un MP3 sur le Pi, et redémarrer le script ou le Pi.
+- **Admin** : gère les comptes et choisit qui a accès à quelles Raspis. Gère aussi les appareils (déclaration, jeton, ville, alertes, playlists), la bibliothèque MP3, les villes, la version de l'agent et le journal.
+- **Utilisateur** : voit uniquement les Raspis qui lui sont attribuées. Il peut activer ou désactiver les MP3 et les alertes de chacune, choisir l'ezan d'un créneau dans le calendrier, jouer un MP3 sur la Raspi, et redémarrer le script ou la Raspi.
 
 Les droits sont vérifiés côté serveur à chaque action. Un compte désactivé perd immédiatement ses sessions. Le dernier admin ne peut être ni désactivé ni rétrogradé. Après 5 échecs de connexion, le compte est bloqué 15 minutes. Toutes les actions sont tracées dans le journal.
 
@@ -22,7 +22,7 @@ Les droits sont vérifiés côté serveur à chaque action. Un compte désactiv�
    | `SECRET_KEY` | chaîne aléatoire longue (`python -c "import secrets;print(secrets.token_urlsafe(48))"`) |
    | `CRON_SECRET` | chaîne aléatoire, que Vercel envoie au cron |
    | `DIYANET_EMAIL`, `DIYANET_PASSWORD` | identifiants awqatsalah (ceux de `config/diyanet.ini` sur OVH) |
-   | `POLL_INTERVAL` | optionnel, intervalle d'interrogation des Pis en secondes (défaut 60) |
+   | `POLL_INTERVAL` | optionnel, intervalle d'interrogation des Raspis en secondes (défaut 60) |
 4. En local, avec la `DATABASE_URL` de Neon :
    ```bash
    pip install -r requirements.txt
@@ -32,25 +32,39 @@ Les droits sont vérifiés côté serveur à chaque action. Un compte désactiv�
    python manage.py add-city chateaudun <id_diyanet>   # ids de config/cities.ini sur OVH
    python manage.py refresh-times
    ```
-5. Connecte-toi, ajoute les MP3 (page **MP3**) et déclare les Pis (page **Appareils**).
+5. Connecte-toi, ajoute les MP3 (page **MP3**) et déclare les Raspis (page **Appareils**).
 
-Les horaires sont récupérés par le **schedule Vercel** `prayer-times` (`vercel.json`, section `schedules`), tous les jours à 02:17 heure de Paris. Sur le plan Hobby, Vercel ajoute toujours jusqu'à 15 min d'écart (jitter). Chaque Pi reçoit environ une semaine d'avance, ce décalage n'a donc pas d'importance. Le schedule appelle `GET /api/cron/prayer-times`, protégé par `CRON_SECRET` : cette variable est **obligatoire**, sinon chaque exécution est refusée (401). Suivi et exécution manuelle : Vercel → projet → **Schedules** (« Run Schedule »), ou `vercel schedules invoke prayer-times`.
+Les horaires sont récupérés par le **schedule Vercel** `prayer-times` (`vercel.json`, section `schedules`), tous les jours à 02:17 heure de Paris. Sur le plan Hobby, Vercel ajoute toujours jusqu'à 15 min d'écart (jitter). Chaque Raspi reçoit environ une semaine d'avance, ce décalage n'a donc pas d'importance. Le schedule appelle `GET /api/cron/prayer-times`, protégé par `CRON_SECRET` : cette variable est **obligatoire**, sinon chaque exécution est refusée (401). Suivi et exécution manuelle : Vercel → projet → **Schedules** (« Run Schedule »), ou `vercel schedules invoke prayer-times`.
 
-## Mise à jour des Pis depuis GitHub
+## Calendrier hégirien, jours saints, Kıble
 
-Sur la page **Agent Pi**, le bouton **Publier cette version sur les Pis** récupère le `pi/namaz-vakti.py` du dernier commit de `main` sur `isko7/namaz-vakti`. Il lit sa version (`AGENT_VERSION`), vérifie que le script compile et calcule son SHA-256. Les Pis le téléchargent ensuite directement depuis GitHub, à l'URL de ce commit précis. Un push ultérieur sur `main` ne déploie donc rien tant que tu n'as pas recliqué.
+Chaque récupération Diyanet conserve, en plus des six horaires, la date hégirienne (`hijriDateLong`, `hijriDateShort`), l'heure de la Kıble (`qiblaTime`) et les lever/coucher astronomiques. Seules les valeurs valides sont gardées (heure `HH:MM` différente de `00:00`). La page **Villes** indique pour chaque ville les champs réellement reçus.
 
-Pour livrer une nouvelle version, augmente `AGENT_VERSION` dans le script, fusionne dans `main`, puis publie depuis la page. Variables optionnelles : `AGENT_REPO`, `AGENT_BRANCH`, `AGENT_PATH`, et `GITHUB_TOKEN` (seulement si le dépôt devient privé, à condition que les Pis puissent aussi télécharger le fichier).
+Sur la page d'un appareil :
+- **Horloge** : date hégirienne et phase de la lune (calculée dans le navigateur, sans image externe).
+- **Bandeau** : Kandil du soir (Regaip, Miraç, Berat, Kadir, Mevlid), Bayram, arife, Ramazan, et à venir (prochaine nuit sainte, début du Ramazan, compte à rebours jusqu'au Bayram). Les dates au-delà de la semaine Diyanet sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet, et marquées « date estimée ».
+- **Ramazan** : le compte à rebours devient « İftar dans … », puis « Sahur jusqu'à … », avec la durée du jeûne du jour.
+- **La journée** : arc du soleil en temps réel entre les horaires (ciel qui change de couleur, lune la nuit).
+- **Kıble** : boussole animée. Le soleil rejoint la Kaaba à l'heure de la Kıble (« tourne-toi face au soleil »). La carte est masquée si Diyanet ne donne pas d'heure.
+- **Sons spéciaux** (catégories MP3 « Son d'iftar » et « Salâ de Kandil », désactivées par défaut sur chaque Raspi) : son d'iftar avant l'Akşam pendant le Ramazan, salâ avant le Yatsı les soirs de Kandil. Nécessite l'agent Raspi 2.0.5.
+
+Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
+
+## Mise à jour des Raspis depuis GitHub
+
+Sur la page **Agent Raspi**, le bouton **Publier cette version sur les Raspis** récupère le `pi/namaz-vakti.py` du dernier commit de `main` sur `isko7/namaz-vakti`. Il lit sa version (`AGENT_VERSION`), vérifie que le script compile et calcule son SHA-256. Les Raspis le téléchargent ensuite directement depuis GitHub, à l'URL de ce commit précis. Un push ultérieur sur `main` ne déploie donc rien tant que tu n'as pas recliqué.
+
+Pour livrer une nouvelle version, augmente `AGENT_VERSION` dans le script, fusionne dans `main`, puis publie depuis la page. Variables optionnelles : `AGENT_REPO`, `AGENT_BRANCH`, `AGENT_PATH`, et `GITHUB_TOKEN` (seulement si le dépôt devient privé, à condition que les Raspis puissent aussi télécharger le fichier).
 
 ## Upload des MP3
 
-Le navigateur envoie le fichier directement à Vercel Blob, sans passer par la limite de 4,5 Mo des fonctions. Flask délivre seulement un jeton limité au chemin, à la taille (50 Mo) et au type audio. Le navigateur calcule le SHA-256 et Flask l'enregistre. Le Pi le vérifie après téléchargement. Un fichier envoyé avec le même nom dans la même catégorie remplace l'ancien.
+Le navigateur envoie le fichier directement à Vercel Blob, sans passer par la limite de 4,5 Mo des fonctions. Flask délivre seulement un jeton limité au chemin, à la taille (50 Mo) et au type audio. Le navigateur calcule le SHA-256 et Flask l'enregistre. La Raspi le vérifie après téléchargement. Un fichier envoyé avec le même nom dans la même catégorie remplace l'ancien.
 
-Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Pis les téléchargent sans jeton Blob.
+Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Raspis les téléchargent sans jeton Blob.
 
-## API des Pis
+## API des Raspis
 
-`POST /api/device/sync`, en-tête `Authorization: Bearer <jeton du Pi>`
+`POST /api/device/sync`, en-tête `Authorization: Bearer <jeton de la Raspi>`
 
 ```jsonc
 // requête

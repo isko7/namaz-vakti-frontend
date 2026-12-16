@@ -1,7 +1,7 @@
 // Coupe du silence au début d'un MP3, entièrement dans le navigateur.
 //  1. détection : le MP3 est décodé (Web Audio) et on cherche le premier passage audible ;
 //  2. coupe sans réencodage : on garde les trames MP3 à partir du point choisi (aucune perte de qualité) ;
-//  3. le fichier coupé remplace l'ancien (même nom) : les Pis voient le nouveau checksum et le retéléchargent.
+//  3. le fichier coupé remplace l'ancien (même nom) : les Raspis voient le nouveau checksum et le retéléchargent.
 
 const BITRATES = {
   // [version MPEG1 | MPEG2/2.5][couche I, II, III] en kbit/s
