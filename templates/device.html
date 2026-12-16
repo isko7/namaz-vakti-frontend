@@ -80,25 +80,27 @@
 {% if today %}
 {# ------------------------------------------------------------------ Kıble #}
 <section class="card qibla-card" id="qibla" hidden>
-  <div class="qibla-layout">
-    <div class="qibla-dial">
-      <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
+  <details id="qibla-fold" class="fold">
+    <summary><h2 class="inline-h">Kıble</h2><span class="muted fold-sub" id="qibla-summary"></span></summary>
+    <div class="qibla-layout">
+      <div class="qibla-dial">
+        <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
+      </div>
+      <div class="qibla-info">
+        <p class="qibla-dir" id="qibla-dir"></p>
+        <p class="qibla-text" id="qibla-text"></p>
+        <p class="muted" id="qibla-sub"></p>
+        <button type="button" class="secondary qibla-phone" id="qibla-phone" hidden>🧭 Utiliser la boussole du téléphone</button>
+        <p class="muted qibla-hint" id="qibla-hint" hidden></p>
+      </div>
     </div>
-    <div class="qibla-info">
-      <h2>Kıble</h2>
-      <p class="qibla-dir" id="qibla-dir"></p>
-      <p class="qibla-text" id="qibla-text"></p>
-      <p class="muted" id="qibla-sub"></p>
-      <button type="button" class="secondary qibla-phone" id="qibla-phone" hidden>🧭 Utiliser la boussole du téléphone</button>
-      <p class="muted qibla-hint" id="qibla-hint" hidden></p>
-    </div>
-  </div>
+  </details>
 </section>
 
 {# ------------------------------------------------------------------ Calendrier hégirien #}
 <section class="card hijri-card">
   <details id="hijri-cal" class="fold">
-    <summary><h2 class="inline-h">Calendrier hégirien</h2><span class="muted" id="hijri-summary"></span></summary>
+    <summary><h2 class="inline-h">Calendrier hégirien</h2><span class="muted fold-sub" id="hijri-summary"></span></summary>
     <div class="hijri-layout">
       <div class="hijri-month">
         <div class="hijri-nav">
@@ -146,12 +148,12 @@
           <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
           {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
           {% elif g.active %}<span class="badge ok">ok</span>{% else %}<span class="badge">aucun actif</span>{% endif %}
-          {% if g.cat in ('alert10', 'alert45', 'iftar', 'sala') %}
+          {% if g.cat in ('alert10', 'alert45', 'sala') %}
           {% set on = specials_on[g.cat] if g.cat in specials_on else device.settings.get(g.cat, True) %}
           {% set what = {'alert10': "l'alerte 10 min avant l'ezan", 'alert45': "l'alerte 45 min avant l'ezan",
-                         'iftar': "le son d'iftar (avant l'Akşam, pendant le Ramazan)", 'sala': "le salâ (avant le Yatsı, les soirs de Kandil)"}[g.cat] %}
+                         'sala': "le salâ (avant le Yatsı, les soirs de Kandil)"}[g.cat] %}
           {% set state = {'alert10': ('alerte active', 'alerte coupée'), 'alert45': ('alerte active', 'alerte coupée'),
-                          'iftar': ('joué pendant le Ramazan', 'désactivé'), 'sala': ('joué les soirs de Kandil', 'désactivé')}[g.cat] %}
+                          'sala': ('joué les soirs de Kandil', 'désactivé')}[g.cat] %}
           <form method="post" action="{{ url_for('web.device_alert_toggle', device_id=device.id, kind=g.cat) }}" class="alert-switch">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="enabled" value="{{ '0' if on else '1' }}">

@@ -8,7 +8,7 @@
   <h2>Ajouter un MP3</h2>
   {% if backend == 'vercel' %}
   <form id="audio-upload" class="row">
-    <select name="category" required>{% for c in categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
+    <select name="category" required>{% for c in upload_categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
     <input type="file" name="file" accept=".mp3,audio/mpeg" multiple required>
     <button>Envoyer</button>
   </form>
@@ -18,7 +18,7 @@
   {% else %}
   <form method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data" class="row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <select name="category" required>{% for c in categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
+    <select name="category" required>{% for c in upload_categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
     <input type="file" name="file" accept=".mp3,audio/mpeg" required>
     <button>Envoyer</button>
   </form>
@@ -41,6 +41,7 @@
 {% for c in categories %}
 <section class="card">
   <h2>{{ labels[c] }} <span class="muted">({{ c | catname }})</span></h2>
+  {% if c in retired %}<p class="muted">Cette catégorie n'est plus utilisée : les Raspis ne reçoivent plus ces fichiers. Tu peux les supprimer.</p>{% endif %}
   <table class="compact">
     <thead><tr><th>Fichier</th><th>Taille</th><th>SHA-256</th><th>Ajouté</th><th></th></tr></thead>
     <tbody>
@@ -50,7 +51,7 @@
         <td>{{ f.size | filesize }}</td>
         <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
         <td>{{ f.created_at | local }}</td>
-        <td class="actions">{% if backend != 'unconfigured' %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
+        <td class="actions">{% if backend != 'unconfigured' and c not in retired %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
                 data-name="{{ f.name }}" data-category="{{ f.category }}" title="Couper le silence au début" aria-label="Couper le silence au début de {{ f.name }}">✂</button>{% endif %}
           <form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
                   onsubmit="return confirm('Supprimer {{ f.name }} ? Les Raspis l\'effaceront.')">

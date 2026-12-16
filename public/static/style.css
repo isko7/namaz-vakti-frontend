@@ -180,6 +180,9 @@ details.fold > summary { font-weight:600; }
 details.fold[open] > summary { margin-bottom:10px; }
 .card > details.fold:first-child { margin-top:0; }
 h2.inline-h { display:inline; margin:0; }
+/* sous-titre d'une carte repliable : à côté du titre (ordinateur), dessous (mobile), masqué une fois la carte ouverte */
+.fold-sub:not(:empty)::before { content:"· "; }
+details[open] > summary .fold-sub { display:none; }
 .cat-list { display:grid; gap:8px; }
 details.cat { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card-2); }
 details.cat[open] > summary { margin-bottom:8px; }
@@ -433,7 +436,6 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .qibla-card.aligned .q-sun-glow { animation:qibla-glow 1.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
 .qibla-card.aligned .q-kaaba { filter:drop-shadow(0 0 8px #ffd23f); }
 @keyframes qibla-glow { 50% { transform:scale(1.7); opacity:.35; } }
-.qibla-info h2 { margin-bottom:.3em; }
 .qibla-dir { margin:0 0 6px; }
 .qibla-text { margin:0 0 4px; font-size:1.02rem; }
 .qibla-phone { margin-top:8px; }
@@ -496,6 +498,8 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
   .stat { padding:8px 10px; }
   .stat-value { font-size:1rem; }
   .alert-switch { margin-left:0; flex-basis:100%; }
+  .fold-sub { flex-basis:100%; padding-left:23px; font-size:.88rem; font-weight:500; }
+  .fold-sub:not(:empty)::before { content:none; }
   .hero { grid-template-columns:1fr; min-height:0; border-radius:16px; }
   /* bas plus généreux : le dessin du soleil ne colle plus aux deux blocs */
   .hero-info { padding:16px 16px 18px; gap:8px; }

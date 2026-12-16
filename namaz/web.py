@@ -213,7 +213,7 @@ def dashboard():
 def device_detail(device_id):
     device = auth.device_or_403(device_id)
     status = device_status(device)
-    files = all_audio()
+    files = [f for f in all_audio() if f["category"] in manifest.CATEGORIES]   # sans les catégories retirées
     present = set((status["status"].get("files_present") or []))
     playlists = manifest.resolve_playlists(device, files)
     commands = db.query(
@@ -454,10 +454,10 @@ def device_settings(device_id):
 @login_required
 def device_alert_toggle(device_id, kind):
     """Active / coupe une catégorie entière sur cette Raspi (interrupteur de la « Liste des Ezan ») :
-    alertes 10 / 45 min avant l'ezan, son d'iftar (Ramazan), salâ des soirs de Kandil."""
+    alertes 10 / 45 min avant l'ezan, salâ des soirs de Kandil."""
     device = auth.device_or_403(device_id)
     labels = {"alert10": "Alerte 10 min avant l'ezan", "alert45": "Alerte 45 min avant l'ezan",
-              "iftar": "Son d'iftar (Ramazan)", "sala": "Salâ des soirs de Kandil"}
+              "sala": "Salâ des soirs de Kandil"}
     if kind not in labels:
         abort(404)
     enabled = request.form.get("enabled") == "1"
@@ -648,8 +648,12 @@ def user_devices(user_id):
 @bp.get("/admin/audio")
 @admin_required
 def audio():
-    return render_template("audio.html", files=all_audio(), categories=manifest.CATEGORIES,
-                           labels=manifest.CATEGORY_LABELS, backend=blob.backend())
+    files = all_audio()
+    # Catégories retirées : affichées seulement s'il leur reste des fichiers, pour pouvoir les supprimer.
+    retired = [c for c in manifest.RETIRED_CATEGORIES if any(f["category"] == c for f in files)]
+    return render_template("audio.html", files=files, categories=list(manifest.CATEGORIES) + retired,
+                           upload_categories=manifest.CATEGORIES, retired=retired,
+                           labels={**manifest.CATEGORY_LABELS, **manifest.RETIRED_CATEGORIES}, backend=blob.backend())
 
 
 @bp.post("/admin/blob-token")
