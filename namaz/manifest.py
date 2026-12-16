@@ -6,6 +6,8 @@ import os
 from . import db
 
 CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45")
+# Nom court affiché (orthographe turque).
+CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "bird": "Bird", "alert10": "Alert10", "alert45": "Alert45"}
 CATEGORY_LABELS = {
     "sabah": "Ezan du matin (imsak)",
     "aksam": "Ezan du soir (akşam)",

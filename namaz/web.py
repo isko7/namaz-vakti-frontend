@@ -67,6 +67,11 @@ def form_ids(field):
 WEEKDAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
 
 
+def category_name(cat):
+    """« aksam » → « Akşam » ; catégorie inconnue → majuscule simple."""
+    return manifest.CATEGORY_NAMES.get(cat) or cap(cat)
+
+
 def cap(value):
     """Majuscule au début de chaque mot (« saint-denis » → « Saint-Denis »), sans toucher au reste."""
     return re.sub(r"(^|[\s\-'’])(\w)", lambda m: m.group(1) + m.group(2).upper(), str(value or ""))
@@ -308,10 +313,11 @@ def device_settings(device_id):
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor="reglages"))
 
 
-@bp.post("/admin/devices/<int:device_id>/files/<int:audio_id>/toggle")
-@admin_required
+@bp.post("/devices/<int:device_id>/files/<int:audio_id>/toggle")
+@login_required
 def device_file_toggle(device_id, audio_id):
-    """Active / désactive un MP3 pour cet appareil (bouton de la « Liste des Ezan »)."""
+    """Active / désactive un MP3 pour cet appareil (interrupteur de la « Liste des Ezan »).
+    Ouvert à tout utilisateur ayant accès à l'appareil (vérifié par device_or_403)."""
     device = auth.device_or_403(device_id)
     files = all_audio()
     f = next((x for x in files if x["id"] == audio_id), None)

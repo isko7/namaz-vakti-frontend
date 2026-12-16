@@ -50,7 +50,7 @@
       <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
       <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5l8 7-8 7zM14 5l6 7-6 7"/></svg> forcer au prochain ezan</span>
       <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur le Pi maintenant</span>
-      {% if is_admin() %}<span class="legend-item"><span class="switch-mini"></span> actif sur ce Pi</span>{% endif %}
+      <span class="legend-item"><span class="switch-mini"></span> actif / inactif sur ce Pi</span>
     </p>
 
     <div class="cat-list">
@@ -58,7 +58,7 @@
       {% set cat_missing = g.active | reject('in', present) | list %}
       <details class="cat" id="cat-{{ g.cat }}" {% if cat_missing or g.cat in ('sabah', 'aksam', 'ezan') %}open{% endif %}>
         <summary>
-          <strong>{{ g.label }}</strong> <span class="muted">· {{ g.cat | cap }}</span>
+          <strong>{{ g.label }}</strong> <span class="muted">· {{ g.cat | catname }}</span>
           <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
           {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
           {% elif g.active %}<span class="badge ok">ok</span>{% else %}<span class="badge">aucun actif</span>{% endif %}
@@ -89,14 +89,12 @@
                 <button class="icon-btn" name="type" value="play_now" title="Jouer sur le Pi maintenant" aria-label="Jouer {{ f.name }} sur le Pi maintenant">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
               </form>
-              {% if is_admin() %}
               <form method="post" action="{{ url_for('web.device_file_toggle', device_id=device.id, audio_id=f.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="enabled" value="{{ '0' if r.enabled else '1' }}">
                 <button class="switch" role="switch" aria-checked="{{ 'true' if r.enabled else 'false' }}"
                         title="{{ 'Désactiver' if r.enabled else 'Activer' }} sur ce Pi" aria-label="{{ f.name }} actif sur ce Pi"><span></span></button>
               </form>
-              {% endif %}
             </div>
           </li>
         {% endfor %}
@@ -108,7 +106,7 @@
     {% endfor %}
     </div>
     <p class="muted">Un MP3 forcé est joué au prochain ezan à la place du MP3 prévu. S'il n'est pas encore sur le Pi à ce moment-là, le MP3 prévu est joué.
-      {% if is_admin() %}Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.{% endif %}</p>
+      Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.</p>
   </details>
 </section>
 
