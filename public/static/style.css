@@ -124,6 +124,36 @@ fieldset.all .choices, fieldset:has(input[name^=all_]:checked) .choices { opacit
 .choices label.check { display:flex; }
 .danger-zone form { margin:0 8px 10px 0; }
 
+/* ------------------------------------------------------------ sections repliables */
+details.fold { margin-top:14px; }
+details.fold > summary, details.cat > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+details.fold > summary::-webkit-details-marker, details.cat > summary::-webkit-details-marker { display:none; }
+details.fold > summary::before, details.cat > summary::before { content:"▸"; color:var(--muted); transition:transform .15s; display:inline-block; width:1em; }
+details[open].fold > summary::before, details[open].cat > summary::before { transform:rotate(90deg); }
+details.fold > summary { font-weight:600; }
+details.fold[open] > summary { margin-bottom:10px; }
+.card > details.fold:first-child { margin-top:0; }
+h2.inline-h { display:inline; margin:0; }
+.cat-list { display:grid; gap:8px; }
+details.cat { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--card-2); }
+details.cat[open] > summary { margin-bottom:8px; }
+.cat-count { background:var(--secondary); color:var(--secondary-text); border-radius:99px; padding:0 8px; font-size:.8rem; font-weight:600; }
+ol.file-list { margin:0; padding-left:1.6em; display:grid; gap:4px; }
+ol.file-list li { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+ol.file-list .fname { overflow-wrap:anywhere; }
+ol.file-list li .muted { margin-left:auto; }
+
+/* ------------------------------------------------------------ champ mot de passe */
+.pw-field { position:relative; display:block; margin-top:4px; }
+.pw-field input { width:100%; padding-right:44px; margin:0; }
+.pw-toggle { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:36px; height:32px; padding:0;
+             background:transparent; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; }
+.pw-toggle:hover { color:var(--text); background:var(--secondary); }
+.pw-toggle svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.pw-toggle .i-hide { display:none; }
+.pw-toggle[aria-pressed="true"] .i-show { display:none; }
+.pw-toggle[aria-pressed="true"] .i-hide { display:block; }
+
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {
   main { padding:16px 10px 48px; }
