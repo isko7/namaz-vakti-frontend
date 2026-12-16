@@ -150,6 +150,9 @@ def change_password():
 @login_required
 def dashboard():
     devices = auth.accessible_devices()
+    # Un utilisateur simple avec un seul appareil arrive directement sur sa page.
+    if not auth.is_admin() and len(devices) == 1:
+        return redirect(url_for("web.device_detail", device_id=devices[0]["id"]))
     rows = [(d, device_status(d)) for d in devices]
     return render_template("dashboard.html", rows=rows)
 
