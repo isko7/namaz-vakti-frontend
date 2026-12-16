@@ -154,6 +154,33 @@ ol.file-list li .muted { margin-left:auto; }
 .pw-toggle[aria-pressed="true"] .i-show { display:none; }
 .pw-toggle[aria-pressed="true"] .i-hide { display:block; }
 
+/* ------------------------------------------------------------ lecteur audio */
+.play-btn { width:30px; height:30px; padding:0; border-radius:50%; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
+            background:var(--accent-soft); color:var(--accent); vertical-align:middle; }
+.play-btn:hover { background:var(--accent); color:var(--accent-text); }
+.play-btn svg { width:14px; height:14px; fill:currentColor; }
+.play-btn .i-pause, .play-btn.playing .i-play { display:none; }
+.play-btn.playing .i-pause { display:block; }
+.play-btn.playing { background:var(--accent); color:var(--accent-text); }
+.play-btn.big { width:42px; height:42px; background:var(--accent); color:var(--accent-text); }
+.play-btn.big svg { width:18px; height:18px; }
+.row > .play-btn { align-self:center; }
+td.file-cell { display:flex; gap:8px; align-items:center; }
+.player { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(720px, calc(100% - 20px)); z-index:20;
+          display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--card); border:1px solid var(--line);
+          border-radius:14px; box-shadow:0 8px 30px rgba(0,0,0,.18); }
+.player[hidden] { display:none; }
+.player-main { flex:1; min-width:0; }
+.player-title { font-weight:600; font-size:.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.player-bar { display:flex; align-items:center; gap:8px; }
+.player-time { font-size:.78rem; color:var(--muted); font-variant-numeric:tabular-nums; min-width:2.6em; }
+.player input[type=range] { padding:0; border:0; background:transparent; accent-color:var(--accent); }
+.player-bar input[type=range] { flex:1; }
+.player-vol { width:90px; }
+.player-close { background:transparent; color:var(--muted); padding:4px 8px; }
+.player-close:hover { color:var(--text); background:var(--secondary); }
+body.has-player main { padding-bottom:110px; }
+
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {
   main { padding:16px 10px 48px; }
@@ -175,4 +202,6 @@ ol.file-list li .muted { margin-left:auto; }
   .row > button { flex:1 1 auto; }
   label.check { margin-right:10px; }
   .narrow { margin:16px auto; }
+  .player { bottom:8px; gap:8px; padding:8px 10px; }
+  .player-vol { display:none; }
 }

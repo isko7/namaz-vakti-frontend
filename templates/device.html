@@ -44,12 +44,13 @@
     <select name="audio_id" required>
       {% for cat, label in labels.items() %}{% set cat_files = files | selectattr('category', 'equalto', cat) | list %}
         {% if cat_files %}<optgroup label="{{ label }}">
-          {% for f in cat_files %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+          {% for f in cat_files %}<option value="{{ f.id }}" data-url="{{ f.url }}">{{ f.name }}</option>{% endfor %}
         </optgroup>{% endif %}
       {% endfor %}
     </select>
+    <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="Écouter le MP3 choisi" title="Écouter ici (navigateur)"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
     <button name="type" value="play_next">Forcer au prochain ezan</button>
-    <button name="type" value="play_now" class="secondary">Jouer maintenant</button>
+    <button name="type" value="play_now" class="secondary">Jouer sur le Pi</button>
   </form>
   <p class="muted">Si le fichier n'est pas encore sur le Pi au moment de l'ezan, le MP3 prévu est joué à la place.</p>
   <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row"
@@ -107,7 +108,7 @@
         {% if ids %}
         <ol class="file-list">
           {% for fid in ids %}{% set f = by_id[fid] %}
-          <li><span class="fname">{{ f.name }}</span>
+          <li><button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="Écouter {{ f.name }}" title="Écouter"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button> <span class="fname">{{ f.name }}</span>
             <span class="muted">{{ f.size | filesize }}</span>
             {% if fid in present %}<span class="badge ok">disponible</span>{% else %}<span class="badge warn">en attente</span>{% endif %}</li>
           {% endfor %}
