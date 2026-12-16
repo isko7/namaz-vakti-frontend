@@ -37,9 +37,45 @@ if (root) {
   const status = dlg.querySelector(".trim-status");
   const apply = dlg.querySelector(".trim-apply");
   const preview = dlg.querySelector(".trim-preview");
-  const player = new Audio();
+  // Aperçu joué avec la Web Audio API à partir des données déjà décodées (celles de la forme d'onde) :
+  // départ exact à l'échantillon près, contrairement à <audio> qui se positionne approximativement
+  // dans les MP3 à débit variable (d'où des décalages entre le son et la tête de lecture).
+  const player = {
+    ctx: null, node: null, startedAt: 0, offset: 0,
+    get paused() { return !this.node; },
+    get currentTime() {
+      if (!this.node) return this.offset;
+      // Instant réellement entendu (tient compte de la latence de sortie, ex. casque Bluetooth).
+      const heard = this.ctx.getOutputTimestamp ? this.ctx.getOutputTimestamp().contextTime : this.ctx.currentTime;
+      return this.offset + Math.max(0, (heard ?? this.ctx.currentTime) - this.startedAt);
+    },
+    playFrom(buffer, t, onEnd) {
+      this.stop();
+      this.ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (this.ctx.state === "suspended") this.ctx.resume();
+      const node = this.ctx.createBufferSource();
+      node.buffer = buffer;
+      node.connect(this.ctx.destination);
+      node.onended = () => { if (this.node === node) { this.node = null; onEnd(); } };
+      this.offset = t;
+      this.startedAt = this.ctx.currentTime;
+      node.start(0, t);
+      this.node = node;
+    },
+    stop() {
+      if (!this.node) return;
+      const node = this.node;
+      this.offset = this.currentTime;
+      this.node = null;
+      node.onended = null;
+      node.stop();
+    },
+  };
   const VIEW = 20;   // secondes affichées
   let current = null;
+  // Redessine à chaque image pendant la lecture : la tête de lecture avance en même temps que le son.
+  let raf = 0;
+  const follow = () => { draw(); if (!player.paused) raf = requestAnimationFrame(follow); };
 
   function draw() {
     if (!current) return;
@@ -91,7 +127,6 @@ if (root) {
       current = { file, ...a, env: envelope(a.audio, VIEW, 400) };
       slider.max = Math.min(VIEW, a.audio.duration).toFixed(2);
       slider.value = a.cut;
-      player.src = URL.createObjectURL(new Blob([a.buffer], { type: "audio/mpeg" }));
       status.textContent = a.silence < MIN_SILENCE ? "Pas de silence notable au début : rien à couper." : "";
       draw();
     } catch (e) {
@@ -109,17 +144,19 @@ if (root) {
   });
   preview.addEventListener("click", () => {
     if (!current) return;
-    if (!player.paused) { player.pause(); return; }
-    player.currentTime = current.cut;
-    player.play();
+    if (!player.paused) { stopPreview(); return; }
+    player.playFrom(current.audio, current.cut, stopPreview);
+    preview.textContent = "⏸ Pause";
+    cancelAnimationFrame(raf);
+    follow();
   });
-  // Redessine à chaque image pendant la lecture : la tête de lecture avance en même temps que le son.
-  let raf = 0;
-  const follow = () => { draw(); if (!player.paused) raf = requestAnimationFrame(follow); };
-  player.addEventListener("play", () => { preview.textContent = "⏸ Pause"; cancelAnimationFrame(raf); follow(); });
-  player.addEventListener("pause", () => { preview.textContent = "▶ Écouter à partir du point de coupe"; cancelAnimationFrame(raf); draw(); });
-  player.addEventListener("seeked", draw);
-  dlg.addEventListener("close", () => player.pause());
+  function stopPreview() {
+    player.stop();
+    cancelAnimationFrame(raf);
+    preview.textContent = "▶ Écouter à partir du point de coupe";
+    draw();
+  }
+  dlg.addEventListener("close", stopPreview);
   dlg.querySelector(".trim-cancel").addEventListener("click", () => dlg.close());
 
   apply.addEventListener("click", async () => {
