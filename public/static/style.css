@@ -284,32 +284,6 @@ dialog.slot-dialog h2 { margin-bottom:.2em; }
 .dialog-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:16px; }
 .dialog-actions .link { margin-left:auto; }
 
-/* ------------------------------------------------------------ en-tête appareil + compte à rebours */
-.device-head { display:flex; justify-content:space-between; align-items:center; gap:14px 20px; flex-wrap:wrap; margin-bottom:18px; }
-.device-head h1 { margin:0 0 6px; }
-.title-sep { color:var(--muted); font-weight:400; }
-.device-badges { display:flex; gap:6px; flex-wrap:wrap; }
-.head-widgets { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; }
-.now-clock { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:6px 14px 8px; text-align:center;
-             min-width:140px; box-shadow:var(--shadow); display:flex; flex-direction:column; justify-content:center; }
-.nc-time { font-size:1.55rem; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.nc-time .sec { color:var(--accent); }
-.nc-date { font-size:.75rem; color:var(--muted); }
-.nc-date::first-letter { text-transform:uppercase; }
-.countdown { --cd-bg:#ffffff; --cd-fg:#1d2330; --cd-sub:#5b6476; --cd-line:#d9dde4;
-             background:var(--cd-bg); color:var(--cd-fg); border:1px solid var(--cd-line); border-radius:14px;
-             padding:6px 14px 8px; min-width:210px; text-align:center; box-shadow:0 2px 10px rgba(0,0,0,.08);
-             transition:background .4s, color .4s, border-color .4s; }
-.countdown.soon { --cd-bg:#f59e0b; --cd-fg:#ffffff; --cd-sub:rgba(255,255,255,.9); --cd-line:#d97f06; }
-.countdown.urgent { --cd-bg:#dc2626; --cd-fg:#ffffff; --cd-sub:rgba(255,255,255,.9); --cd-line:#b91c1c; }
-.countdown.urgent .cd-clock { animation:cd-pulse 1s ease-in-out infinite; }
-@keyframes cd-pulse { 50% { opacity:.75; } }
-.cd-label { font-size:.75rem; color:var(--cd-sub); }
-.cd-label strong { color:var(--cd-fg); }
-.cd-clock { font-size:1.55rem; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
-.cd-file { font-size:.72rem; color:var(--cd-sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px; margin:0 auto; }
-.cd-file:empty { display:none; }
-
 /* ------------------------------------------------------------ coupe du silence */
 dialog.trim-dialog { width:min(720px, calc(100% - 24px)); }
 canvas.trim-wave { width:100%; height:110px; display:block; border:1px solid var(--line); border-radius:8px; background:var(--card-2); cursor:crosshair; margin:6px 0 8px; }
@@ -364,72 +338,137 @@ td.actions .icon-btn { width:30px; height:30px; margin-right:8px; vertical-align
 #etat-live.flash-update .stat { animation:tile-flash .8s ease-out; }
 @keyframes tile-flash { from { background:var(--accent-soft); } }
 
-/* ------------------------------------------------------------ horloge : date hégirienne + lune */
-.nc-hijri { font-size:.72rem; color:var(--muted); display:flex; align-items:center; justify-content:center; gap:5px; margin-top:2px; }
-.nc-hijri:has(#nc-hijri-text:empty) .moon { margin-right:0; }
-.moon { display:inline-flex; }
-.moon-svg .moon-dark { fill:#3a4552; } .moon-svg .moon-lit { fill:#f3e7b0; }
-:root[data-theme="dark"] .moon-svg .moon-dark { fill:#2a333d; }
-.countdown.ramazan { --cd-bg:#1d3b63; --cd-fg:#ffffff; --cd-sub:rgba(255,255,255,.85); --cd-line:#16304f; }
-.countdown.ramazan.soon { --cd-bg:#f59e0b; } .countdown.ramazan.urgent { --cd-bg:#dc2626; }
-
-/* ------------------------------------------------------------ bandeau des jours saints */
-.holy-banner { display:grid; gap:8px; margin:0 0 18px; }
-.banner-item { display:flex; align-items:center; gap:12px; padding:10px 16px; border-radius:12px; border:1px solid var(--line);
-               background:var(--card); box-shadow:var(--shadow); position:relative; overflow:hidden; }
-.banner-icon { font-size:1.3rem; width:1.6em; text-align:center; flex:0 0 auto; }
-.banner-item.kandil { background:linear-gradient(110deg, #2a1f5c, #4b2f86 60%, #6a3fa0); color:#fff; border-color:transparent; }
-.banner-item.bayram { background:linear-gradient(110deg, #0f6b4f, #1a8f6a); color:#fff; border-color:transparent; }
-.banner-item.ramazan { background:linear-gradient(110deg, #13294b, #1f4a7a); color:#fff; border-color:transparent; }
-.banner-item.soft { background:var(--card); color:var(--text); border-color:var(--line); }
-.banner-item.soft .banner-icon { color:var(--accent); }
-.banner-item:not(.soft)::after { content:""; position:absolute; inset:0; pointer-events:none;
-  background:linear-gradient(100deg, transparent 30%, rgba(255,255,255,.18) 50%, transparent 70%); transform:translateX(-100%);
-  animation:shine 6s ease-in-out infinite; }
-@keyframes shine { 60%, 100% { transform:translateX(100%); } }
-.banner-count { font-variant-numeric:tabular-nums; font-weight:700; }
-
-/* ------------------------------------------------------------ aujourd'hui : arc du soleil + Kıble */
-.today-grid { display:grid; grid-template-columns:minmax(0, 2.2fr) minmax(0, 1fr); gap:18px; align-items:start; }
-.today-card h2 { margin-bottom:.3em; }
-.sun-arc { width:100%; height:auto; display:block; border-radius:14px; }
-.sun-arc .sky { transition:fill 1s; }
-.sun-arc .ground { fill:var(--card-2); }
-.sun-arc .horizon { stroke:var(--line); stroke-width:2; }
-.sun-arc .orbit { fill:none; stroke:rgba(255,255,255,.75); stroke-width:2; }
-.sun-arc .orbit.night { stroke:var(--muted); stroke-dasharray:5 6; opacity:.6; }
-.sun-arc .trail { fill:none; stroke:#ffcf33; stroke-width:4; stroke-linecap:round; opacity:.85; }
-.sun-arc .sun { fill:#ffd23f; stroke:#fff3b0; stroke-width:2; filter:drop-shadow(0 0 6px rgba(255,200,0,.8)); }
-.sun-arc .sun-halo { animation:halo 3s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
-@keyframes halo { 50% { transform:scale(1.25); opacity:.7; } }
-.sun-arc .mark circle { fill:var(--card); stroke:var(--accent); stroke-width:2.5; }
-.sun-arc .mark.past circle { fill:var(--accent); }
-.sun-arc .mark.current circle { fill:#ffcf33; stroke:#b7791f; }
-.sun-arc .mark text { font:600 13px system-ui, sans-serif; fill:#fff; paint-order:stroke; stroke:rgba(0,0,0,.55); stroke-width:3px; stroke-linejoin:round; }
-.sun-arc .mark.fajr text, .sun-arc .mark.isha text { fill:var(--text); stroke:var(--card-2); }
-.sun-arc .mark.current text { font-weight:800; }
-.sun-caption { margin:6px 0 0; }
-.qibla-box { text-align:center; }
-.qibla-compass { width:min(220px, 100%); height:auto; display:block; margin:0 auto; }
-.q-face { fill:var(--card-2); stroke:var(--line); stroke-width:2; }
-.q-tick { stroke:var(--muted); stroke-width:1; opacity:.6; } .q-tick.long { stroke-width:2.5; opacity:1; }
-.q-kaaba rect { fill:#111; stroke:#d4a72c; stroke-width:1.5; } .q-kaaba .q-band { fill:#d4a72c; stroke:none; }
-.q-rotor { transform-origin:110px 110px; transition:transform 1s linear; }
-.q-needle { stroke:var(--accent); stroke-width:3; stroke-linecap:round; }
-.q-sun { fill:#ffd23f; stroke:#f0a500; stroke-width:2; }
-.q-sun-glow { fill:rgba(255,210,63,.25); }
-.q-hub { fill:var(--accent); }
-.qibla-box.aligned .q-sun-glow { animation:qibla-glow 1.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
-.qibla-box.aligned .q-kaaba { filter:drop-shadow(0 0 8px #ffd23f); }
-@keyframes qibla-glow { 50% { transform:scale(1.7); opacity:.35; } }
-.qibla-text { margin:8px 0 2px; }
-
 /* ------------------------------------------------------------ marques des jours saints (calendrier) */
 .day-mark { display:block; font-size:.66rem; font-weight:600; color:#6a3fa0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
 .day-mark.bayram, .day-mark.arife { color:var(--ok); }
 .day-mark.ramazan { color:#1f4a7a; }
 :root[data-theme="dark"] .day-mark { color:#b9a0f0; } :root[data-theme="dark"] .day-mark.ramazan { color:#8fb6e8; }
 .slot-special { display:block; font-size:.62rem; color:#6a3fa0; font-weight:600; }
+
+/* ------------------------------------------------------------ villes : coordonnées */
+details.geo-line { margin:0 0 10px; }
+details.geo-line > summary { cursor:pointer; list-style:none; font-size:.9rem; }
+details.geo-line > summary::-webkit-details-marker { display:none; }
+.link-like { color:var(--accent); text-decoration:underline; font-size:.85rem; margin-left:6px; }
+.geo-forms { margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card-2); }
+.geo-forms .row { margin-bottom:6px; }
+
+/* ------------------------------------------------------------ lune (partout) */
+.moon { display:inline-flex; }
+.moon-svg .moon-dark { fill:#33404d; } .moon-svg .moon-lit { fill:#f6ecc0; }
+
+/* ------------------------------------------------------------ en-tête « ciel » (page appareil) */
+.hero { position:relative; overflow:hidden; border-radius:20px; color:#fff; margin-bottom:18px; min-height:300px;
+        display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); background:#16244a;
+        box-shadow:0 10px 30px rgba(10,20,50,.25); isolation:isolate; }
+.hero-sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; display:block; }
+.hero-info { padding:22px 24px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.hero-arc { min-height:300px; }
+.hero-titlebar { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.hero-title { margin:0; font-size:1.55rem; line-height:1.2; text-shadow:0 1px 8px rgba(0,0,0,.35); }
+.hero-city { display:block; font-size:.95rem; font-weight:500; opacity:.88; }
+.hero-badges { display:flex; gap:6px; flex-wrap:wrap; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-size:.75rem; padding:3px 10px; border-radius:99px;
+        background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.22); backdrop-filter:blur(6px); white-space:nowrap; }
+.pill.bad { background:rgba(220,38,38,.55); }
+.pill .dot { width:8px; height:8px; box-shadow:none; }
+.hero-date { font-size:.92rem; display:flex; align-items:center; gap:10px; flex-wrap:wrap; opacity:.95; text-shadow:0 1px 6px rgba(0,0,0,.3); }
+.hero-hijri { display:inline-flex; align-items:center; gap:6px; padding:2px 10px 2px 6px; border-radius:99px; background:rgba(0,0,0,.18); }
+.hero-hijri:has(#nc-hijri-text:empty) { display:none; }
+.hero-chips { display:flex; gap:6px; flex-wrap:wrap; min-height:0; }
+.hero-chips:empty { display:none; }
+.chip { font:inherit; font-size:.8rem; padding:4px 12px; border-radius:99px; color:#fff; cursor:pointer; border:1px solid rgba(255,255,255,.25);
+        background:rgba(255,255,255,.14); backdrop-filter:blur(6px); text-align:left; }
+.chip:hover { background:rgba(255,255,255,.24); }
+.chip.kandil { background:linear-gradient(110deg, rgba(91,55,160,.85), rgba(140,90,210,.75)); }
+.chip.bayram { background:linear-gradient(110deg, rgba(15,107,79,.85), rgba(32,150,110,.75)); }
+.chip.ramazan { background:linear-gradient(110deg, rgba(19,41,75,.85), rgba(40,85,140,.75)); }
+.hero-tiles { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:auto; max-width:480px; }
+.tile { border-radius:14px; padding:10px 14px 11px; background:rgba(6,14,34,.42); border:1px solid rgba(255,255,255,.14);
+        backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); min-width:0; }
+.tile-count { border-left:3px solid #ffd23f; }
+.tile-count.ramazan { border-left-color:#9cc3ff; }
+.tile-label { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tile-label .ic { width:13px; height:13px; flex:0 0 auto; }
+.tile-time { font-size:1.6rem; font-weight:750; line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:.01em; margin-top:2px; transition:color .4s; }
+.tile-time .sec { opacity:.6; font-weight:600; }
+.tile-time.soon { color:#ffb547; }
+.tile-time.urgent { color:#ff6b6b; animation:cd-pulse 1s ease-in-out infinite; }
+@keyframes cd-pulse { 50% { opacity:.65; } }
+.tile-sub { font-size:.74rem; opacity:.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+/* éléments du ciel (dessinés par today.js) */
+.star { fill:#fff; opacity:.85; }
+.star.twinkle { animation:twinkle 3.5s ease-in-out infinite; }
+@keyframes twinkle { 50% { opacity:.2; } }
+.sky-horizon { stroke:rgba(255,255,255,.35); stroke-width:1.5; }
+.sky-orbit { fill:none; stroke:rgba(255,255,255,.45); stroke-width:1.5; stroke-dasharray:2 5; }
+.sky-orbit.night { stroke:rgba(255,255,255,.25); }
+.sky-trail { fill:none; stroke:#ffd23f; stroke-width:3; stroke-linecap:round; opacity:.85; }
+.sky-sun { fill:#ffd84d; stroke:#fff6c8; stroke-width:2; }
+.sky-halo { animation:halo 4s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+@keyframes halo { 50% { transform:scale(1.2); opacity:.75; } }
+.mosque path, .mosque circle { fill:rgba(6,12,28,.55); }
+.sky-mark circle { fill:rgba(255,255,255,.25); stroke:#fff; stroke-width:1.6; }
+.sky-mark.past circle { fill:#fff; }
+.sky-mark.current circle { fill:#ffd23f; stroke:#fff; }
+.sky-mark text { fill:#fff; font:600 11.5px system-ui, sans-serif; paint-order:stroke; stroke:rgba(0,0,0,.35); stroke-width:3px; stroke-linejoin:round; }
+.sky-mark text .h { font-weight:500; opacity:.9; }
+.sky-mark.current text { font-weight:800; }
+
+/* ------------------------------------------------------------ Kıble */
+.qibla-layout { display:grid; grid-template-columns:200px minmax(0, 1fr); gap:20px; align-items:center; }
+.qibla-dial { display:flex; justify-content:center; }
+.qibla-compass { width:200px; height:200px; display:block; }
+.q-dial { transform-origin:110px 110px; transition:transform .25s linear; }
+.q-face { fill:var(--card-2); stroke:var(--line); stroke-width:2; }
+.q-tick { stroke:var(--muted); stroke-width:1; opacity:.55; } .q-tick.long { stroke-width:2.5; opacity:1; }
+.q-card { fill:var(--muted); font:700 13px system-ui, sans-serif; } .q-card.north { fill:#c53030; }
+.q-needle { stroke:var(--accent); stroke-width:3; stroke-linecap:round; stroke-dasharray:6 4; }
+.q-kaaba rect { fill:#111; stroke:#d4a72c; stroke-width:1.5; } .q-kaaba .q-band { fill:#d4a72c; stroke:none; }
+.q-sun { transform-origin:110px 110px; transition:transform 1s linear, opacity 1s; }
+.q-sun-glow { fill:rgba(255,210,63,.3); } .q-sun-core { fill:#ffd23f; stroke:#f0a500; stroke-width:1.5; }
+.q-hub { fill:var(--accent); }
+.q-front { fill:var(--bad); }
+.qibla-card.aligned .q-sun-glow { animation:qibla-glow 1.2s ease-in-out infinite; transform-box:fill-box; transform-origin:center; }
+.qibla-card.aligned .q-kaaba { filter:drop-shadow(0 0 8px #ffd23f); }
+@keyframes qibla-glow { 50% { transform:scale(1.7); opacity:.35; } }
+.qibla-info h2 { margin-bottom:.3em; }
+.qibla-dir { margin:0 0 6px; }
+.qibla-text { margin:0 0 4px; font-size:1.02rem; }
+.qibla-phone { margin-top:8px; }
+
+/* ------------------------------------------------------------ calendrier hégirien */
+.hijri-layout { display:grid; grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); gap:22px; align-items:start; }
+.hijri-nav { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+.hijri-heading { flex:1; text-align:center; display:flex; flex-direction:column; }
+.hijri-heading strong { font-size:1.05rem; }
+.hijri-heading .muted { font-size:.78rem; }
+.hijri-heading .link { font-size:.8rem; align-self:center; margin-top:2px; }
+.hijri-grid { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+.hc-head { text-align:center; font-size:.72rem; color:var(--muted); font-weight:600; padding:2px 0; }
+.hc-head.fri { color:var(--accent); }
+.hc-cell { position:relative; border:1px solid var(--line); border-radius:8px; padding:4px 5px 3px; min-height:54px; background:var(--card);
+           display:flex; flex-direction:column; }
+.hc-cell.empty { border:0; background:transparent; }
+.hc-cell.past { opacity:.55; }
+.hc-cell.fri { background:var(--card-2); }
+.hc-cell.ramazan { background:rgba(40,85,140,.12); border-color:rgba(40,85,140,.35); }
+.hc-cell.kandil { background:rgba(120,80,190,.14); border-color:rgba(120,80,190,.45); }
+.hc-cell.bayram, .hc-cell.arife { background:rgba(32,150,110,.14); border-color:rgba(32,150,110,.45); }
+.hc-cell.today { outline:2px solid var(--accent); outline-offset:-1px; }
+.hc-h { font-weight:700; font-size:1.02rem; line-height:1.1; }
+.hc-g { font-size:.66rem; color:var(--muted); }
+.hc-moon { position:absolute; right:4px; top:4px; line-height:0; }
+.hc-mark { position:absolute; right:5px; bottom:3px; font-size:.75rem; color:#7a4fd0; }
+.hc-cell.bayram .hc-mark { color:var(--ok); }
+.holy-list { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.holy-list li { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:0 10px; padding:7px 10px; border-radius:10px;
+                border:1px solid var(--line); background:var(--card-2); border-left:4px solid var(--muted); }
+.holy-list li.kandil { border-left-color:#7a4fd0; } .holy-list li.bayram, .holy-list li.arife { border-left-color:var(--ok); }
+.holy-list li.ramazan { border-left-color:#2c5f9e; }
+.hl-name { font-weight:600; } .hl-in { font-size:.8rem; color:var(--accent); font-weight:600; align-self:center; grid-row:span 2; }
+.hl-date { font-size:.78rem; color:var(--muted); }
+.hijri-holy h3 { margin-top:0; }
 
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {
@@ -451,20 +490,26 @@ td.actions .icon-btn { width:30px; height:30px; margin-right:8px; vertical-align
   .row > button { flex:1 1 auto; }
   label.check { margin-right:10px; }
   .narrow { margin:16px auto; }
-  .head-widgets { flex:1 1 100%; }
-  .now-clock, .countdown { flex:1 1 0; min-width:0; padding:6px 8px 8px; }
-  .nc-time, .cd-clock { font-size:1.35rem; }
-  .cd-label, .nc-date { font-size:.7rem; }
-  .cd-file { max-width:100%; }
   .player { bottom:8px; gap:8px; padding:8px 10px; }
   .stat-grid { grid-template-columns:1fr 1fr; gap:8px; }
   .stat { padding:8px 10px; }
   .stat-value { font-size:1rem; }
   .alert-switch { margin-left:0; flex-basis:100%; }
-  .today-grid { grid-template-columns:1fr; }
-  .sun-arc .mark text { font-size:15px; }
+  .hero { grid-template-columns:1fr; min-height:0; border-radius:16px; }
+  .hero-info { padding:16px 16px 6px; gap:8px; }
+  .hero-arc { min-height:190px; }
+  .hero-title { font-size:1.25rem; }
+  .hero-tiles { max-width:none; gap:8px; }
+  .tile { padding:8px 10px 9px; }
+  .tile-time { font-size:1.35rem; }
+  .sky-mark text { font-size:10px; }
+  .qibla-layout { grid-template-columns:1fr; justify-items:center; text-align:center; gap:10px; }
+  .qibla-compass { width:180px; height:180px; }
+  .hijri-layout { grid-template-columns:1fr; }
+  .hc-cell { min-height:46px; padding:3px 3px 2px; }
+  .hc-h { font-size:.92rem; } .hc-g { font-size:.58rem; }
+  .hc-moon { display:none; }
   .day-mark-name { display:none; }
-  .banner-item { padding:8px 12px; font-size:.9rem; }
   .ezan-row { flex-wrap:wrap; }
   .ezan-name { flex:1 1 calc(100% - 50px); }
   .ezan-actions { margin-left:40px; }

@@ -3,52 +3,40 @@
 {% block title %}{{ device.name }}{% endblock %}
 {% block content %}
 {% set s = st.status %}
-<div class="device-head">
-  <div class="device-title">
-    <h1>{{ device.name }}{% if city %} <span class="title-sep">–</span> {{ city.name | cap }}{% endif %}</h1>
-    <div class="device-badges">
-      {% if device.revoked %}<span class="badge bad">jeton révoqué</span>{% endif %}
-      {% if st.never_seen %}<span class="badge">jamais vu</span>{% elif st.online %}<span class="badge ok">en ligne</span>{% else %}<span class="badge bad">hors ligne</span>{% endif %}
-      {% if not st.never_seen %}{% if st.synced %}<span class="badge ok">synchronisé</span>{% else %}<span class="badge warn">synchro en attente</span>{% endif %}{% endif %}
-    </div>
-  </div>
-  <div class="head-widgets">
-  <div class="now-clock" aria-live="off">
-    <div class="nc-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
-    <div class="nc-date" id="nc-date"></div>
-    <div class="nc-hijri" id="nc-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></div>
-  </div>
-  {% if today %}
-  <div class="countdown" id="countdown" aria-live="off">
-    <div class="cd-label" id="cd-label">&nbsp;</div>
-    <div class="cd-clock" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
-    <div class="cd-file" id="cd-sub"></div>
-  </div>
-  {% endif %}
-  </div>
-</div>
-
 {% if today %}<script type="application/json" id="today-data">{{ today | tojson }}</script>{% endif %}
-<div class="holy-banner" id="holy-banner" hidden aria-live="polite"></div>
-
-{% if today %}
-{# ------------------------------------------------------------------ Aujourd'hui : arc du soleil + Kıble #}
-<section class="card today-card" id="aujourdhui">
-  <div class="today-grid">
-    <div class="sun-box">
-      <div class="head"><h2>La journée</h2><span class="muted" id="sun-now"></span></div>
-      <svg id="sun-arc" class="sun-arc" viewBox="0 0 640 290" role="img" aria-label="Course du soleil entre les horaires de prière"></svg>
-      <p class="muted sun-caption" id="sun-caption"></p>
+{# ------------------------------------------------------------------ En-tête « ciel » #}
+<section class="hero" id="hero">
+  <svg class="hero-sky" id="hero-sky" aria-hidden="true"></svg>
+  <div class="hero-info">
+    <div class="hero-titlebar">
+      <h1 class="hero-title">{{ device.name }}{% if city %}<span class="hero-city">{{ city.name | cap }}</span>{% endif %}</h1>
+      <div class="hero-badges">
+        {% if device.revoked %}<span class="pill bad">jeton révoqué</span>{% endif %}
+        {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>jamais connectée</span>
+        {% elif st.online %}<span class="pill"><span class="dot ok live"></span>en ligne</span>
+        {% else %}<span class="pill"><span class="dot bad"></span>hors ligne</span>{% endif %}
+        {% if not st.never_seen and not st.synced %}<span class="pill">synchro en attente</span>{% endif %}
+      </div>
     </div>
-    <div class="qibla-box" id="qibla" hidden>
-      <div class="head"><h2>Kıble</h2></div>
-      <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
-      <p class="qibla-text" id="qibla-text"></p>
-      <p class="muted" id="qibla-sub"></p>
+    <div class="hero-date"><span id="hero-date">&nbsp;</span><span class="hero-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></span></div>
+    <div class="hero-chips" id="hero-chips"></div>
+    <div class="hero-tiles">
+      <div class="tile tile-clock">
+        <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Heure actuelle</div>
+        <div class="tile-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
+        <div class="tile-sub" id="hero-now">&nbsp;</div>
+      </div>
+      {% if today %}
+      <div class="tile tile-count" id="countdown">
+        <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg> <span id="cd-label">Prochain ezan</span></div>
+        <div class="tile-time" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
+        <div class="tile-sub" id="cd-sub">&nbsp;</div>
+      </div>
+      {% endif %}
     </div>
   </div>
+  {% if today %}<div class="hero-arc" id="hero-arc" aria-hidden="true"></div>{% endif %}
 </section>
-{% endif %}
 
 {% if city %}
 <section class="card" id="horaires">
@@ -88,6 +76,50 @@
     </div>
   </form>
 </dialog>
+
+{% if today %}
+{# ------------------------------------------------------------------ Kıble #}
+<section class="card qibla-card" id="qibla" hidden>
+  <div class="qibla-layout">
+    <div class="qibla-dial">
+      <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
+    </div>
+    <div class="qibla-info">
+      <h2>Kıble</h2>
+      <p class="qibla-dir" id="qibla-dir"></p>
+      <p class="qibla-text" id="qibla-text"></p>
+      <p class="muted" id="qibla-sub"></p>
+      <button type="button" class="secondary qibla-phone" id="qibla-phone" hidden>🧭 Utiliser la boussole du téléphone</button>
+      <p class="muted qibla-hint" id="qibla-hint" hidden></p>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ Calendrier hégirien #}
+<section class="card hijri-card">
+  <details id="hijri-cal" class="fold">
+    <summary><h2 class="inline-h">Calendrier hégirien</h2><span class="muted" id="hijri-summary"></span></summary>
+    <div class="hijri-layout">
+      <div class="hijri-month">
+        <div class="hijri-nav">
+          <button type="button" class="icon-btn" id="hijri-prev" aria-label="Mois précédent">‹</button>
+          <div class="hijri-heading"><strong id="hijri-title"></strong><span class="muted" id="hijri-greg"></span>
+            <button type="button" class="link" id="hijri-today" hidden>Revenir au mois en cours</button></div>
+          <button type="button" class="icon-btn" id="hijri-next" aria-label="Mois suivant">›</button>
+        </div>
+        <div class="hijri-grid" id="hijri-grid" role="grid"></div>
+      </div>
+      <div class="hijri-holy">
+        <h3>Jours saints à venir</h3>
+        <ol class="holy-list" id="hijri-list"></ol>
+        <p class="muted">Dans la semaine affichée, les dates viennent de Diyanet. Au-delà, elles sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet (≈, à un jour près).</p>
+      </div>
+    </div>
+  </details>
+</section>
+{% endif %}
+
+
 {% endif %}
 
 {# ------------------------------------------------------------------ Liste des Ezan #}
@@ -282,7 +314,7 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='today.js') }}" defer></script>
+<script type="module" src="{{ url_for('static', filename='today.js') }}"></script>
 {% if is_admin() %}
 <script>
 (() => {
