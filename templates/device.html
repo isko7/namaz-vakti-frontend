@@ -3,18 +3,33 @@
 {% block title %}{{ device.name }}{% endblock %}
 {% block content %}
 {% set s = st.status %}
-<div class="head">
-  <h1>{{ device.name }}</h1>
-  <div>
-    {% if device.revoked %}<span class="badge bad">jeton révoqué</span>{% endif %}
-    {% if st.never_seen %}<span class="badge">jamais vu</span>{% elif st.online %}<span class="badge ok">en ligne</span>{% else %}<span class="badge bad">hors ligne</span>{% endif %}
-    {% if not st.never_seen %}{% if st.synced %}<span class="badge ok">synchronisé</span>{% else %}<span class="badge warn">synchro en attente</span>{% endif %}{% endif %}
+<div class="device-head">
+  <div class="device-title">
+    <h1>{{ city.name | cap if city else device.name }}</h1>
+    <div class="device-badges">
+      {% if device.revoked %}<span class="badge bad">jeton révoqué</span>{% endif %}
+      {% if st.never_seen %}<span class="badge">jamais vu</span>{% elif st.online %}<span class="badge ok">en ligne</span>{% else %}<span class="badge bad">hors ligne</span>{% endif %}
+      {% if not st.never_seen %}{% if st.synced %}<span class="badge ok">synchronisé</span>{% else %}<span class="badge warn">synchro en attente</span>{% endif %}{% endif %}
+    </div>
+  </div>
+  <div class="head-widgets">
+  <div class="now-clock" aria-live="off">
+    <div class="nc-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
+    <div class="nc-date" id="nc-date"></div>
+  </div>
+  {% if next_ezans %}
+  <div class="countdown" id="countdown" data-ezans='{{ next_ezans | tojson }}' aria-live="off">
+    <div class="cd-label">Prochain ezan · <strong class="cd-name"></strong> à <strong class="cd-time"></strong></div>
+    <div class="cd-clock" role="timer" aria-label="Temps restant avant le prochain ezan">--:--:--</div>
+    <div class="cd-file"></div>
+  </div>
+  {% endif %}
   </div>
 </div>
 
 {% if city %}
 <section class="card" id="horaires">
-  <h2>Horaires — {{ city.name | cap }} <span class="muted">· 7 prochains jours</span></h2>
+  <h2>Horaires <span class="muted">· 7 prochains jours</span></h2>
   {{ week_table(week, schedule, now_local, present, plan) }}
   <p class="muted legend">
     <span class="legend-item"><span class="legend-swatch rotation">Nom</span> prévu par la rotation</span>
