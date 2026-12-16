@@ -267,11 +267,9 @@ table.week td.slot-cell { padding:3px 2px; vertical-align:middle; }
 .slot-label { display:block; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.68rem; font-weight:600;
               color:var(--accent); margin:0 auto; }
 .slot-label.rotation { color:var(--muted); font-weight:400; }
-td.slot-cell.forced .slot-btn { background:var(--accent-soft); border-color:var(--accent); border-style:solid; }
 .legend-swatch { display:inline-block; font-size:.72rem; padding:1px 6px; border-radius:6px; border:1px solid transparent; }
 .legend-swatch.rotation { color:var(--muted); }
-.legend-swatch.chosen, .legend-swatch.forced { color:var(--accent); font-weight:600; background:var(--accent-soft); border-color:var(--accent); }
-td.slot-cell.assigned .slot-btn { background:var(--accent-soft); border-color:var(--accent); border-style:solid; }
+.legend-swatch.chosen, .legend-swatch.forced { color:var(--accent); font-weight:600; }
 td.slot-cell.past { opacity:.55; }
 td.current .slot-btn, td.current .slot-label { color:inherit; }
 td.current.slot-cell .slot-btn { background:transparent; }
