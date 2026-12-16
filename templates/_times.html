@@ -23,7 +23,7 @@
               {% if slot %}<span class="slot-label" title="{{ slot.name }}">♪ {{ slot.name }}</span>{% endif %}
             {% else %}
             <button type="button" class="slot-btn" data-date="{{ d.date }}" data-prayer="{{ key }}"
-                    data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}"
+                    data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
                     title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
               <span class="slot-time">{{ t }}</span>
               {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur le Pi">⏳</span>{% endif %}</span>
