@@ -223,9 +223,14 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     document.getElementById("slot-sub").textContent = current
       ? "Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation."
       : "Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.";
-    const opts = [...sel.options];
-    const pick = current ? opts.find((o) => o.value === current) : opts.find((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
-    if (pick) sel.value = pick.value;
+    // Seuls les MP3 du type de l'horaire : Sabah pour l'İmsak, Akşam pour l'Akşam, Ezan sinon.
+    const all = [...document.getElementById("slot-all").options];
+    const mine = all.filter((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
+    sel.replaceChildren(...mine.map((o) => o.cloneNode(true)));
+    const empty = mine.length === 0;
+    document.getElementById("slot-empty").hidden = !empty;
+    form.querySelector("button[type=submit]:not(#slot-clear)").disabled = empty;
+    if (current && mine.some((o) => o.value === current)) sel.value = current;
     clear.hidden = !current;
     syncPreview();
     dlg.showModal();

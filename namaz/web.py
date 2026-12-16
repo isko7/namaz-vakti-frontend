@@ -181,6 +181,12 @@ def device_detail(device_id):
                forced_pending=next((c["payload"].get("audio_id") for c in commands
                                     if c["type"] == "play_next" and c["status"] == "pending"), None),
                week=week_times(device["city_id"]))
+    forced_id = ctx["forced_pending"]
+    if forced_id is None and status["status"].get("forced_next"):
+        forced_id = next((f["id"] for f in files if f["name"] == status["status"]["forced_next"]), None)
+    ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
+                               status["status"].get("rotation"), forced_id)
+    ctx["rotation_known"] = "rotation" in status["status"]
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
@@ -205,6 +211,36 @@ def ezan_list(files, playlists):
 
 
 PRAYER_NAMES = {"fajr": "İmsak", "dhuhr": "Öğle", "asr": "İkindi", "maghrib": "Akşam", "isha": "Yatsı"}
+EZAN_CATEGORY = {"fajr": "sabah", "maghrib": "aksam", "dhuhr": "ezan", "asr": "ezan", "isha": "ezan"}
+
+
+def predict_plan(week, now_local, schedule, playlists, files, rotation, forced_id):
+    """Ezan qui sera joué à chaque créneau à venir, avec la même logique que l'agent du Pi :
+    1. MP3 forcé (au prochain ezan seulement), 2. ezan choisi pour le créneau, 3. rotation.
+    Seule la rotation fait avancer l'index (comme sur le Pi). `rotation` = index courant remonté par le Pi."""
+    by_id = {f["id"]: f for f in files}
+    idx = {cat: int((rotation or {}).get(cat, 0) or 0) for cat in ("sabah", "aksam", "ezan")}
+    plan = {}
+    first = True
+    for d in week:
+        for prayer in ("fajr", "dhuhr", "asr", "maghrib", "isha"):
+            t = d["times"].get(prayer)
+            if not t or f"{d['date']} {t}" <= now_local:
+                continue
+            key = f"{d['date']}|{prayer}"
+            if first and forced_id in by_id:
+                plan[key] = {"name": by_id[forced_id]["name"], "kind": "forced", "audio_id": forced_id}
+            elif key in schedule:
+                plan[key] = {"name": schedule[key]["name"], "kind": "chosen", "audio_id": schedule[key]["audio_id"]}
+            else:
+                cat = EZAN_CATEGORY[prayer]
+                ids = playlists.get(cat) or []
+                if ids:
+                    fid = ids[idx[cat] % len(ids)]
+                    idx[cat] = (idx[cat] % len(ids)) + 1
+                    plan[key] = {"name": by_id[fid]["name"], "kind": "rotation", "audio_id": fid}
+            first = False
+    return plan
 
 
 @bp.post("/devices/<int:device_id>/schedule")
@@ -229,10 +265,13 @@ def device_schedule(device_id):
             db.audit("schedule_removed", device_id=device_id, details={"date": day.isoformat(), "prayer": prayer})
             flash(f"{label} : retour à l'ezan prévu (rotation).")
         return back
-    audio = db.query("SELECT id, name FROM audio_files WHERE id = %s AND NOT deleted", (int(audio_id),), one=True) \
+    audio = db.query("SELECT id, name, category FROM audio_files WHERE id = %s AND NOT deleted", (int(audio_id),), one=True) \
         if audio_id.isdigit() else None
     if audio is None:
         abort(400)
+    if audio["category"] != EZAN_CATEGORY[prayer]:
+        flash(f"{label} : choisis un MP3 de la catégorie {manifest.CATEGORY_NAMES[EZAN_CATEGORY[prayer]]}.", "error")
+        return back
     # Pas de programmation dans le passé (heure de Paris, horaire de la ville de l'appareil).
     row = db.query("SELECT times FROM prayer_times WHERE city_id = %s AND day = %s",
                    (device["city_id"], day), one=True) if device["city_id"] else None
