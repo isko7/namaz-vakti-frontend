@@ -1,0 +1,183 @@
+// Bibliothèque MP3 : boutons ✂ (un fichier) et « Analyser toute la bibliothèque » (en lot).
+import { analyse, cutMp3, envelope, MIN_SILENCE } from "./trim.js";
+import { uploadToBlob } from "./upload.js";
+
+const root = document.getElementById("trim-config");
+if (root) {
+  const cfg = root.dataset;
+  const csrf = () => document.querySelector('meta[name="csrf-token"]').content;
+  const fmt = (s) => `${s.toFixed(2).replace(".", ",")} s`;
+
+  /** Remplace le MP3 (même nom, même catégorie) par sa version coupée. */
+  async function replace(file, blob, onStatus) {
+    const upload = new File([blob], file.name, { type: "audio/mpeg" });
+    if (cfg.backend === "vercel") {
+      await uploadToBlob({
+        file: upload, folder: `audio/${file.category}`, fileName: file.name, extra: { category: file.category },
+        tokenUrl: cfg.tokenUrl, registerUrl: cfg.registerUrl, onStatus,
+      });
+    } else {
+      const form = new FormData();
+      form.append("csrf_token", csrf());
+      form.append("category", file.category);
+      form.append("file", upload);
+      onStatus("envoi…");
+      const res = await fetch(cfg.localUploadUrl, { method: "POST", body: form, credentials: "same-origin" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+  }
+
+  const fileOf = (btn) => ({ id: btn.dataset.id, url: btn.dataset.url, name: btn.dataset.name, category: btn.dataset.category });
+
+  // ------------------------------------------------------------ un fichier : fenêtre avec forme d'onde
+  const dlg = document.getElementById("trim-dialog");
+  const canvas = dlg.querySelector("canvas");
+  const slider = dlg.querySelector("input[type=range]");
+  const info = dlg.querySelector(".trim-info");
+  const status = dlg.querySelector(".trim-status");
+  const apply = dlg.querySelector(".trim-apply");
+  const preview = dlg.querySelector(".trim-preview");
+  const player = new Audio();
+  const VIEW = 20;   // secondes affichées
+  let current = null;
+
+  function draw() {
+    if (!current) return;
+    const { env, cut, silence } = current;
+    const w = (canvas.width = canvas.clientWidth * devicePixelRatio);
+    const h = (canvas.height = canvas.clientHeight * devicePixelRatio);
+    const g = canvas.getContext("2d");
+    const css = getComputedStyle(document.documentElement);
+    g.clearRect(0, 0, w, h);
+    const x = (t) => (t / VIEW) * w;
+    g.fillStyle = css.getPropertyValue("--secondary");
+    g.fillRect(0, 0, x(cut), h);                               // partie retirée
+    g.fillStyle = css.getPropertyValue("--accent");
+    const peak = Math.max(...env, 0.01);
+    env.forEach((v, i) => {
+      const bh = Math.max(1, (v / peak) * (h * 0.9));
+      g.globalAlpha = (i / env.length) * VIEW < cut ? 0.35 : 1;
+      g.fillRect((i / env.length) * w, (h - bh) / 2, Math.max(1, w / env.length - 1), bh);
+    });
+    g.globalAlpha = 1;
+    g.fillStyle = css.getPropertyValue("--bad");
+    g.fillRect(x(cut) - devicePixelRatio, 0, 2 * devicePixelRatio, h);   // point de coupe
+    info.textContent = `Silence détecté : ${fmt(silence)} — le fichier commencera à ${fmt(cut)}`;
+    apply.disabled = cut < 0.05;
+  }
+
+  document.querySelectorAll(".trim-btn").forEach((btn) => btn.addEventListener("click", async () => {
+    const file = fileOf(btn);
+    dlg.querySelector("h2").textContent = `Couper le silence — ${file.name}`;
+    status.textContent = "Analyse du fichier…";
+    info.textContent = "";
+    current = null;
+    apply.disabled = true;
+    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+    dlg.showModal();
+    try {
+      const a = await analyse(file.url);
+      current = { file, ...a, env: envelope(a.audio, VIEW, 400) };
+      slider.max = Math.min(VIEW, a.audio.duration).toFixed(2);
+      slider.value = a.cut;
+      player.src = URL.createObjectURL(new Blob([a.buffer], { type: "audio/mpeg" }));
+      status.textContent = a.silence < MIN_SILENCE ? "Pas de silence notable au début : rien à couper." : "";
+      draw();
+    } catch (e) {
+      status.textContent = `Analyse impossible : ${e.message}`;
+    }
+  }));
+
+  slider.addEventListener("input", () => { if (current) { current.cut = +slider.value; draw(); } });
+  canvas.addEventListener("click", (e) => {
+    if (!current) return;
+    const r = canvas.getBoundingClientRect();
+    current.cut = Math.max(0, Math.min(+slider.max, ((e.clientX - r.left) / r.width) * VIEW));
+    slider.value = current.cut;
+    draw();
+  });
+  preview.addEventListener("click", () => {
+    if (!current) return;
+    if (!player.paused) { player.pause(); return; }
+    player.currentTime = current.cut;
+    player.play();
+  });
+  player.addEventListener("play", () => { preview.textContent = "⏸ Pause"; });
+  player.addEventListener("pause", () => { preview.textContent = "▶ Écouter à partir du point de coupe"; });
+  dlg.addEventListener("close", () => player.pause());
+  dlg.querySelector(".trim-cancel").addEventListener("click", () => dlg.close());
+
+  apply.addEventListener("click", async () => {
+    if (!current) return;
+    apply.disabled = true;
+    try {
+      const { blob, cutAt } = cutMp3(current.buffer, current.cut);
+      status.textContent = `Coupé à ${fmt(cutAt)}…`;
+      await replace(current.file, blob, (m) => { status.textContent = `Remplacement : ${m}`; });
+      location.reload();
+    } catch (e) {
+      status.textContent = `Échec : ${e.message}`;
+      apply.disabled = false;
+    }
+  });
+
+  // ------------------------------------------------------------ toute la bibliothèque
+  const scanBtn = document.getElementById("trim-scan");
+  const results = document.getElementById("trim-results");
+  scanBtn?.addEventListener("click", async () => {
+    scanBtn.disabled = true;
+    const files = [...document.querySelectorAll(".trim-btn")].map(fileOf);
+    results.innerHTML = `<p class="muted" id="trim-progress"></p><div class="table-wrap"><table class="compact"><thead>
+      <tr><th></th><th>Fichier</th><th>Silence au début</th><th>État</th></tr></thead><tbody></tbody></table></div>`;
+    const tbody = results.querySelector("tbody");
+    const progress = document.getElementById("trim-progress");
+    const found = [];
+    for (const [i, f] of files.entries()) {
+      progress.textContent = `Analyse ${i + 1} / ${files.length} : ${f.name}`;
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td></td><td></td><td></td><td></td>";
+      tr.children[1].textContent = f.name;
+      tbody.appendChild(tr);
+      try {
+        const a = await analyse(f.url);
+        tr.children[2].textContent = fmt(a.silence);
+        if (a.silence >= MIN_SILENCE) {
+          const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: true });
+          tr.children[0].appendChild(cb);
+          tr.children[3].textContent = "à couper";
+          found.push({ f, a, cb, tr });
+        } else {
+          tr.children[3].textContent = "ok";
+          tr.classList.add("muted");
+        }
+      } catch (e) {
+        tr.children[3].textContent = `analyse impossible : ${e.message}`;
+      }
+    }
+    progress.textContent = found.length
+      ? `${found.length} fichier(s) avec plus de ${fmt(MIN_SILENCE)} de silence au début.`
+      : "Aucun fichier n'a de silence notable au début.";
+    if (found.length) {
+      const go = Object.assign(document.createElement("button"), { textContent: "✂ Couper la sélection" });
+      results.appendChild(go);
+      go.addEventListener("click", async () => {
+        go.disabled = true;
+        for (const { f, a, cb, tr } of found.filter((x) => x.cb.checked)) {
+          cb.disabled = true;
+          try {
+            const { blob, cutAt } = cutMp3(a.buffer, a.cut);
+            await replace(f, blob, (m) => { tr.children[3].textContent = m; });
+            tr.children[3].textContent = `coupé à ${fmt(cutAt)} ✔`;
+          } catch (e) {
+            tr.children[3].textContent = `échec : ${e.message}`;
+          }
+        }
+        progress.textContent = "Terminé : les Pis téléchargeront les nouvelles versions au prochain passage.";
+        const reload = Object.assign(document.createElement("button"), { textContent: "Recharger la page", className: "secondary" });
+        reload.addEventListener("click", () => location.reload());
+        go.replaceWith(reload);
+      });
+    }
+    scanBtn.disabled = false;
+  });
+}

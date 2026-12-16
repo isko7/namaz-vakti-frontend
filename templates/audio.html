@@ -2,6 +2,8 @@
 {% block title %}Bibliothèque MP3{% endblock %}
 {% block content %}
 <h1>Bibliothèque MP3</h1>
+<div id="trim-config" hidden data-backend="{{ backend }}" data-token-url="{{ url_for('web.blob_token') }}"
+     data-register-url="{{ url_for('web.audio_register') }}" data-local-upload-url="{{ url_for('web.audio_upload_local') }}"></div>
 <section class="card">
   <h2>Ajouter un MP3</h2>
   {% if backend == 'vercel' %}
@@ -25,6 +27,17 @@
   <p class="muted">Un fichier du même nom dans la même catégorie remplace l'ancien : les Pis téléchargeront la nouvelle version.</p>
 </section>
 
+{% if backend != 'unconfigured' and files %}
+<section class="card">
+  <h2>✂ Silence au début des fichiers</h2>
+  <p class="muted">Certains MP3 commencent par plusieurs secondes de silence avant le premier « Allahu Akbar ». L'analyse se fait dans ton navigateur ;
+    la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Pis téléchargent la nouvelle version au prochain passage.
+    Pour un seul fichier, utilise le bouton ✂ de sa ligne.</p>
+  <button type="button" id="trim-scan" class="secondary">Analyser toute la bibliothèque</button>
+  <div id="trim-results"></div>
+</section>
+{% endif %}
+
 {% for c in categories %}
 <section class="card">
   <h2>{{ labels[c] }} <span class="muted">({{ c | catname }})</span></h2>
@@ -37,7 +50,9 @@
         <td>{{ f.size | filesize }}</td>
         <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
         <td>{{ f.created_at | local }}</td>
-        <td><form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
+        <td class="actions">{% if backend != 'unconfigured' %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
+                data-name="{{ f.name }}" data-category="{{ f.category }}" title="Couper le silence au début" aria-label="Couper le silence au début de {{ f.name }}">✂</button>{% endif %}
+          <form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
                   onsubmit="return confirm('Supprimer {{ f.name }} ? Les Pis l\'effaceront.')">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form></td>
       </tr>
@@ -46,8 +61,23 @@
   </table>
 </section>
 {% endfor %}
+
+<dialog id="trim-dialog" class="slot-dialog trim-dialog" aria-labelledby="trim-title">
+  <h2 id="trim-title">Couper le silence</h2>
+  <p class="muted trim-status" aria-live="polite"></p>
+  <canvas class="trim-wave" title="Clique pour placer le début"></canvas>
+  <input type="range" min="0" max="20" step="0.05" value="0" aria-label="Point de départ (secondes)">
+  <p class="trim-info"></p>
+  <div class="dialog-actions">
+    <button type="button" class="secondary trim-preview">▶ Écouter à partir du point de coupe</button>
+    <button type="button" class="trim-apply" disabled>✂ Couper et remplacer</button>
+    <button type="button" class="link trim-cancel">Annuler</button>
+  </div>
+  <p class="muted">Les 20 premières secondes sont affichées. En grisé, la partie qui sera retirée. Clique sur la forme d'onde ou déplace le curseur pour ajuster.</p>
+</dialog>
 {% endblock %}
-{% block scripts %}{% if backend == 'vercel' %}
+{% block scripts %}
+{% if backend != 'unconfigured' %}<script type="module" src="{{ url_for('static', filename='trim-ui.js') }}"></script>{% endif %}{% if backend == 'vercel' %}
 <script type="module">
   import { uploadToBlob } from "{{ url_for('static', filename='upload.js') }}";
   const form = document.getElementById("audio-upload");

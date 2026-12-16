@@ -308,6 +308,15 @@ dialog.slot-dialog h2 { margin-bottom:.2em; }
 .cd-file { font-size:.72rem; color:var(--cd-sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:280px; margin:0 auto; }
 .cd-file:empty { display:none; }
 
+/* ------------------------------------------------------------ coupe du silence */
+dialog.trim-dialog { width:min(720px, calc(100% - 24px)); }
+canvas.trim-wave { width:100%; height:110px; display:block; border:1px solid var(--line); border-radius:8px; background:var(--card-2); cursor:crosshair; margin:6px 0 8px; }
+dialog.trim-dialog input[type=range] { width:100%; padding:0; border:0; accent-color:var(--accent); }
+.trim-info { font-weight:600; margin:6px 0 0; min-height:1.4em; }
+td.actions { white-space:nowrap; }
+td.actions .icon-btn { width:30px; height:30px; margin-right:8px; vertical-align:middle; }
+#trim-results { margin-top:12px; }
+
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {
   main { padding:16px 10px 48px; }
