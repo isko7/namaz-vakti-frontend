@@ -27,7 +27,7 @@
 
 {% for c in categories %}
 <section class="card">
-  <h2>{{ labels[c] }} <span class="muted">({{ c }})</span></h2>
+  <h2>{{ labels[c] }} <span class="muted">({{ c | cap }})</span></h2>
   <table class="compact">
     <thead><tr><th>Fichier</th><th>Taille</th><th>SHA-256</th><th>Ajouté</th><th></th></tr></thead>
     <tbody>

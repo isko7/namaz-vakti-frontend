@@ -49,6 +49,9 @@ def inject():
     return {"csrf_token": auth.csrf_token, "current_user": g.get("user"), "is_admin": auth.is_admin}
 
 
+app.add_template_filter(web.cap, "cap")
+
+
 @app.template_filter("local")
 def local_time(value, fmt="%d/%m/%Y %H:%M"):
     if not value:

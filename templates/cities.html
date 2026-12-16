@@ -12,12 +12,12 @@
 {% for c in cities %}
 <section class="card city">
   <div class="head">
-    <h2>{{ c.name }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
+    <h2>{{ c.name | cap }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
     <div class="city-meta">
       <span class="badge">{{ c.devices }} appareil{{ 's' if c.devices != 1 }}</span>
       {% if c.last_fetch_status %}<span class="badge {{ 'bad' if c.last_fetch_status.startswith('échec') else 'ok' }}" title="{{ c.last_fetch_status }}">{{ c.last_fetch_status }}</span>{% endif %}
       {% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline"
-            onsubmit="return confirm('Supprimer {{ c.name }} ?')">
+            onsubmit="return confirm('Supprimer {{ c.name | cap }} ?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}
     </div>
   </div>

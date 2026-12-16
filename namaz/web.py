@@ -65,6 +65,11 @@ def form_ids(field):
 
 
 WEEKDAYS = ("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+
+
+def cap(value):
+    """Majuscule au début de chaque mot (« saint-denis » → « Saint-Denis »), sans toucher au reste."""
+    return re.sub(r"(^|[\s\-'’])(\w)", lambda m: m.group(1) + m.group(2).upper(), str(value or ""))
 DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
 
 
@@ -162,6 +167,9 @@ def device_detail(device_id):
                commands=commands, command_labels=COMMAND_LABELS, city=city,
                labels=manifest.CATEGORY_LABELS,
                pending_count=sum(1 for c in commands if c["status"] == "pending"),
+               ezan_list=ezan_list(files, playlists),
+               forced_pending=next((c["payload"].get("audio_id") for c in commands
+                                    if c["type"] == "play_next" and c["status"] == "pending"), None),
                week=week_times(device["city_id"]))
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
@@ -170,6 +178,20 @@ def device_detail(device_id):
             "SELECT user_id FROM user_devices WHERE device_id = %s", (device_id,))}
         ctx["chosen"] = (device["settings"] or {}).get("playlists") or {}
     return render_template("device.html", **ctx)
+
+
+def ezan_list(files, playlists):
+    """Pour la « Liste des Ezan » : tous les MP3 de chaque catégorie, actifs ou non, avec leur rang de rotation."""
+    out = []
+    for cat in manifest.CATEGORIES:
+        active = playlists.get(cat) or []
+        rows = []
+        for f in sorted((f for f in files if f["category"] == cat), key=lambda f: f["name"]):
+            rows.append({"file": f, "enabled": f["id"] in active,
+                         "rank": active.index(f["id"]) + 1 if f["id"] in active else None})
+        out.append({"cat": cat, "label": manifest.CATEGORY_LABELS[cat], "rows": rows, "active": active,
+                    "rotation": cat in ("sabah", "aksam", "ezan")})
+    return out
 
 
 @bp.get("/devices/<int:device_id>/logs")
@@ -218,8 +240,11 @@ def device_command(device_id):
         (cid, device_id, ctype, db.jsonb(payload), g.user["id"], datetime.now(timezone.utc) + COMMAND_TTL),
     )
     db.audit(f"command:{ctype}", device_id=device_id, details={"command_id": str(cid), **payload})
-    flash(f"« {COMMAND_LABELS[ctype]} » envoyé à {device['name']}. Il sera exécuté au prochain passage du Pi.")
-    return redirect(url_for("web.device_detail", device_id=device_id))
+    flash(f"« {COMMAND_LABELS[ctype]} »{' : ' + payload['name'] if payload.get('name') else ''} envoyé à {device['name']}. "
+          "Il sera exécuté au prochain passage du Pi.")
+    anchor = request.form.get("anchor", "")
+    return redirect(url_for("web.device_detail", device_id=device_id,
+                            _anchor=anchor if re.fullmatch(r"[a-z0-9-]{1,40}", anchor) else None))
 
 
 @bp.post("/devices/<int:device_id>/commands/<uuid:cid>/cancel")
@@ -232,7 +257,7 @@ def cancel_command(device_id, cid):
     )
     if n:
         db.audit("command_cancelled", device_id=device_id, details={"command_id": str(cid)})
-    return redirect(url_for("web.device_detail", device_id=device_id))
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="commandes"))
 
 
 # --------------------------------------------------------------------------- admin : appareils
@@ -270,23 +295,35 @@ def device_settings(device_id):
     if name != device["name"] and db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
         flash("Un appareil porte déjà ce nom.", "error")
         return redirect(url_for("web.device_detail", device_id=device_id))
-    playlists = {}
-    for cat in manifest.CATEGORIES:
-        if request.form.get(f"all_{cat}"):
-            playlists[cat] = None
-        else:
-            playlists[cat] = form_ids(f"pl_{cat}")
-    settings = {
-        "alert10": bool(request.form.get("alert10")),
-        "alert45": bool(request.form.get("alert45")),
-        "playlists": playlists,
-    }
+    # Les fichiers actifs se règlent dans « Liste des Ezan » : on garde playlists / disabled tels quels.
+    settings = dict(device["settings"] or {})
+    settings["alert10"] = bool(request.form.get("alert10"))
+    settings["alert45"] = bool(request.form.get("alert45"))
     city_id = request.form.get("city_id") or None
     db.execute("UPDATE devices SET name = %s, city_id = %s, settings = %s WHERE id = %s",
                (name, city_id, db.jsonb(settings), device_id))
-    db.audit("device_settings", device_id=device_id, details={"name": name, "city_id": city_id, **settings})
+    db.audit("device_settings", device_id=device_id, details={
+        "name": name, "city_id": city_id, "alert10": settings["alert10"], "alert45": settings["alert45"]})
     flash("Réglages enregistrés. Le Pi les appliquera au prochain passage.")
-    return redirect(url_for("web.device_detail", device_id=device_id))
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="reglages"))
+
+
+@bp.post("/admin/devices/<int:device_id>/files/<int:audio_id>/toggle")
+@admin_required
+def device_file_toggle(device_id, audio_id):
+    """Active / désactive un MP3 pour cet appareil (bouton de la « Liste des Ezan »)."""
+    device = auth.device_or_403(device_id)
+    files = all_audio()
+    f = next((x for x in files if x["id"] == audio_id), None)
+    if f is None:
+        abort(404)
+    enabled = request.form.get("enabled") == "1"
+    settings = manifest.set_enabled(device, files, f["category"], audio_id, enabled)
+    db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), device_id))
+    db.audit("device_file_enabled" if enabled else "device_file_disabled", device_id=device_id,
+             details={"audio_id": audio_id, "category": f["category"], "name": f["name"]})
+    flash(f"{f['name']} {'activé' if enabled else 'désactivé'} : le Pi l'appliquera au prochain passage.")
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{f['category']}"))
 
 
 @bp.post("/admin/devices/<int:device_id>/users")
@@ -496,9 +533,13 @@ def _register_audio(category, name, url, pathname, sha256, size):
         # Les appareils qui avaient choisi l'ancien fichier pointent vers le nouveau.
         for d in db.query("SELECT id, settings FROM devices"):
             settings = d["settings"] or {}
-            ids = (settings.get("playlists") or {}).get(category)
-            if ids and old["id"] in ids:
-                settings["playlists"][category] = [row["id"] if i == old["id"] else i for i in ids]
+            changed = False
+            for key in ("playlists", "disabled"):
+                ids = (settings.get(key) or {}).get(category)
+                if ids and old["id"] in ids:
+                    settings[key][category] = [row["id"] if i == old["id"] else i for i in ids]
+                    changed = True
+            if changed:
                 db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), d["id"]))
         try:
             blob.delete([old["url"]])
@@ -598,7 +639,7 @@ def city_new():
     else:
         db.execute("INSERT INTO cities (name, diyanet_id) VALUES (%s, %s)", (name, diyanet_id))
         db.audit("city_added", details={"name": name, "diyanet_id": diyanet_id})
-        flash(f"{name} ajoutée. Clique sur « Mettre à jour » pour récupérer ses horaires.")
+        flash(f"{cap(name)} ajoutée. Clique sur « Mettre à jour » pour récupérer ses horaires.")
     return redirect(url_for("web.cities"))
 
 
@@ -619,7 +660,7 @@ def cities_refresh():
     report = diyanet.refresh_all()
     db.audit("prayer_times_refresh", details=report)
     for city, status in report.items():
-        flash(f"{city} : {status}", "error" if status.startswith("échec") else "info")
+        flash(f"{cap(city)} : {status}", "error" if status.startswith("échec") else "info")
     if not report:
         flash("Aucune ville configurée.", "error")
     return redirect(url_for("web.cities"))

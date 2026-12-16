@@ -38,18 +38,38 @@ def _file_entry(f):
 
 
 def resolve_playlists(device, all_files):
-    """settings.playlists[cat] = liste d'ids, ou absent/null = tous les fichiers de la catégorie."""
-    chosen = (device["settings"] or {}).get("playlists") or {}
+    """Fichiers actifs par catégorie, triés par nom (ordre de rotation).
+
+    settings.disabled[cat] = ids désactivés : tous les autres sont actifs, y compris les futurs MP3.
+    settings.playlists[cat] = liste explicite d'ids (ancien format, encore compris) ; null = tous."""
+    settings = device["settings"] or {}
+    chosen = settings.get("playlists") or {}
+    disabled = settings.get("disabled") or {}
     by_id = {f["id"]: f for f in all_files}
     playlists = {}
     for cat in CATEGORIES:
         ids = chosen.get(cat)
         if ids is None:
-            files = [f for f in all_files if f["category"] == cat]
+            off = set(disabled.get(cat) or [])
+            files = [f for f in all_files if f["category"] == cat and f["id"] not in off]
         else:
             files = [by_id[i] for i in ids if i in by_id and by_id[i]["category"] == cat]
         playlists[cat] = [f["id"] for f in sorted(files, key=lambda f: f["name"])]
     return playlists
+
+
+def set_enabled(device, all_files, category, audio_id, enabled):
+    """Active / désactive un fichier pour un appareil ; retourne les nouveaux réglages."""
+    settings = dict(device["settings"] or {})
+    active = set(resolve_playlists(device, all_files)[category])
+    if enabled:
+        active.add(audio_id)
+    else:
+        active.discard(audio_id)
+    cat_ids = {f["id"] for f in all_files if f["category"] == category}
+    settings["playlists"] = {**(settings.get("playlists") or {}), category: None}
+    settings["disabled"] = {**(settings.get("disabled") or {}), category: sorted(cat_ids - active)}
+    return settings
 
 
 def pending_commands(device_id):
