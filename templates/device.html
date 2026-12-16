@@ -14,7 +14,7 @@
 
 {% if city %}
 <section class="card">
-  <h2>Horaires — {{ city.name }} <span class="muted">· 7 prochains jours</span></h2>
+  <h2>Horaires — {{ city.name | cap }} <span class="muted">· 7 prochains jours</span></h2>
   {{ week_table(week) }}
   <p class="muted">Horaires envoyés au Pi avec son manifeste.</p>
 </section>
@@ -24,8 +24,8 @@
   <h2>État</h2>
   <dl>
     <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
-    <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
-    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
+    <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event | cap }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
+    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event | cap }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
     <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
     <dt>Horaires du jour (Pi)</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
     <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
@@ -37,125 +37,112 @@
   {% if s.errors %}<h3>Erreurs récentes</h3><ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
 </section>
 
-<section class="card">
-  <h2>Actions</h2>
-  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <select name="audio_id" required>
-      {% for cat, label in labels.items() %}{% set cat_files = files | selectattr('category', 'equalto', cat) | list %}
-        {% if cat_files %}<optgroup label="{{ label }}">
-          {% for f in cat_files %}<option value="{{ f.id }}" data-url="{{ f.url }}">{{ f.name }}</option>{% endfor %}
-        </optgroup>{% endif %}
-      {% endfor %}
-    </select>
-    <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="Écouter le MP3 choisi" title="Écouter ici (navigateur)"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
-    <button name="type" value="play_next">Forcer au prochain ezan</button>
-    <button name="type" value="play_now" class="secondary">Jouer sur le Pi</button>
-  </form>
-  <p class="muted">Si le fichier n'est pas encore sur le Pi au moment de l'ezan, le MP3 prévu est joué à la place.</p>
-  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row"
-        onsubmit="return confirm('Confirmer ?')">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button name="type" value="restart" class="secondary">Redémarrer le script</button>
-    <button name="type" value="reboot" class="danger">Redémarrer le Pi</button>
-  </form>
+{# ------------------------------------------------------------------ Liste des Ezan #}
+{% set total_active = ezan_list | sum(attribute='active', start=[]) %}
+{% set missing = total_active | reject('in', present) | list %}
+<section class="card" id="ezan">
+  <details class="fold" open>
+    <summary><h2 class="inline-h">Liste des Ezan</h2>
+      <span class="muted">{{ total_active | length }} actif{{ 's' if total_active | length != 1 }} sur {{ files | length }}</span>
+      {% if missing %}<span class="badge warn">{{ missing | length }} en attente sur le Pi</span>{% elif total_active %}<span class="badge ok">tout est sur le Pi</span>{% endif %}</summary>
 
-  <details class="fold" {% if pending_count %}open{% endif %}>
-    <summary>Historique des commandes
-      <span class="muted">({{ commands | length }}{% if commands | length == 20 %} dernières{% endif %})</span>
-      {% if pending_count %}<span class="badge warn">{{ pending_count }} en attente</span>{% endif %}</summary>
-    <div class="table-wrap">
-    <table class="compact">
-      <thead><tr><th>Quand</th><th>Commande</th><th>Par</th><th>État</th><th></th></tr></thead>
-      <tbody>
-      {% for c in commands %}
-        <tr>
-          <td>{{ c.created_at | local('%d/%m %H:%M') }}</td>
-          <td>{{ command_labels[c.type] }}{% if c.payload.name %} : {{ c.payload.name }}{% endif %}</td>
-          <td>{{ c.username or '—' }}</td>
-          <td><span class="badge {{ {'done': 'ok', 'failed': 'bad', 'pending': 'warn'}.get(c.status, '') }}">{{ {'pending': 'en attente', 'done': 'effectuée', 'failed': 'échec', 'cancelled': 'annulée', 'expired': 'expirée'}[c.status] }}</span>
-            {% if c.acked_at %}<span class="muted">{{ c.acked_at | local('%H:%M') }}</span>{% endif %}
-            {% if c.result %}<span class="muted" title="{{ c.result }}">ⓘ</span>{% endif %}</td>
-          <td>{% if c.status == 'pending' %}
-            <form method="post" action="{{ url_for('web.cancel_command', device_id=device.id, cid=c.id) }}" class="inline">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">annuler</button></form>{% endif %}</td>
-        </tr>
-      {% else %}<tr><td colspan="5" class="muted">Aucune commande.</td></tr>{% endfor %}
-      </tbody>
-    </table>
-    </div>
-  </details>
-</section>
+    <p class="muted legend">
+      <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
+      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5l8 7-8 7zM14 5l6 7-6 7"/></svg> forcer au prochain ezan</span>
+      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur le Pi maintenant</span>
+      {% if is_admin() %}<span class="legend-item"><span class="switch-mini"></span> actif sur ce Pi</span>{% endif %}
+    </p>
 
-{% set by_id = {} %}{% for f in files %}{% set _ = by_id.update({f.id: f}) %}{% endfor %}
-{% set all_ids = playlists.values() | sum(start=[]) %}
-{% set missing = all_ids | reject('in', present) | list %}
-<section class="card">
-  <details class="fold">
-    <summary><h2 class="inline-h">Fichiers du Pi</h2>
-      <span class="muted">{{ all_ids | length }} fichier{{ 's' if all_ids | length != 1 }}</span>
-      {% if missing %}<span class="badge warn">{{ missing | length }} en attente</span>{% elif all_ids %}<span class="badge ok">tout est sur le Pi</span>{% endif %}</summary>
     <div class="cat-list">
-    {% for cat, ids in playlists.items() %}
-      {% set cat_missing = ids | reject('in', present) | list %}
-      <details class="cat" {% if cat_missing %}open{% endif %}>
+    {% for g in ezan_list %}
+      {% set cat_missing = g.active | reject('in', present) | list %}
+      <details class="cat" id="cat-{{ g.cat }}" {% if cat_missing or g.cat in ('sabah', 'aksam', 'ezan') %}open{% endif %}>
         <summary>
-          <strong>{{ labels[cat] }}</strong> <span class="muted">· {{ cat }}</span>
-          <span class="cat-count">{{ ids | length }}</span>
+          <strong>{{ g.label }}</strong> <span class="muted">· {{ g.cat | cap }}</span>
+          <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
           {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
-          {% elif ids %}<span class="badge ok">ok</span>{% else %}<span class="badge">vide</span>{% endif %}
+          {% elif g.active %}<span class="badge ok">ok</span>{% else %}<span class="badge">aucun actif</span>{% endif %}
+          {% if g.cat == 'alert10' and not device.settings.get('alert10', True) %}<span class="badge bad">alerte coupée</span>{% endif %}
+          {% if g.cat == 'alert45' and not device.settings.get('alert45', True) %}<span class="badge bad">alerte coupée</span>{% endif %}
         </summary>
-        {% if ids %}
-        <ol class="file-list">
-          {% for fid in ids %}{% set f = by_id[fid] %}
-          <li><button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="Écouter {{ f.name }}" title="Écouter"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button> <span class="fname">{{ f.name }}</span>
-            <span class="muted">{{ f.size | filesize }}</span>
-            {% if fid in present %}<span class="badge ok">disponible</span>{% else %}<span class="badge warn">en attente</span>{% endif %}</li>
-          {% endfor %}
-        </ol>
-        <p class="muted">{% if cat in ('sabah', 'aksam', 'ezan') %}Joués à tour de rôle dans cet ordre.{% else %}Tirés au hasard.{% endif %}</p>
-        {% else %}<p class="muted">Aucun fichier : le Pi garde ce qu'il a déjà dans ce dossier.</p>{% endif %}
+        {% if g.rows %}
+        <ul class="ezan-rows">
+        {% for r in g.rows %}{% set f = r.file %}
+          <li class="ezan-row{{ '' if r.enabled else ' off' }}">
+            <button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="Écouter {{ f.name }} ici" title="Écouter ici (navigateur)"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <div class="ezan-name">
+              <span class="fname">{% if r.rank and g.rotation %}<span class="rank">{{ r.rank }}</span>{% endif %}{{ f.name }}</span>
+              <span class="ezan-meta">
+                <span class="muted">{{ f.size | filesize }}</span>
+                {% if not r.enabled %}<span class="badge">désactivé</span>
+                {% elif f.id in present %}<span class="badge ok">sur le Pi</span>
+                {% else %}<span class="badge warn">en attente</span>{% endif %}
+                {% if forced_pending == f.id or (s.forced_next and s.forced_next == f.name) %}<span class="badge forced">forcé au prochain ezan</span>{% endif %}
+              </span>
+            </div>
+            <div class="ezan-actions">
+              <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="audio_id" value="{{ f.id }}"><input type="hidden" name="anchor" value="cat-{{ g.cat }}">
+                <button class="icon-btn" name="type" value="play_next" title="Forcer au prochain ezan" aria-label="Forcer {{ f.name }} au prochain ezan">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM14 5l6 7-6 7"/></svg></button>
+                <button class="icon-btn" name="type" value="play_now" title="Jouer sur le Pi maintenant" aria-label="Jouer {{ f.name }} sur le Pi maintenant">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+              </form>
+              {% if is_admin() %}
+              <form method="post" action="{{ url_for('web.device_file_toggle', device_id=device.id, audio_id=f.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="enabled" value="{{ '0' if r.enabled else '1' }}">
+                <button class="switch" role="switch" aria-checked="{{ 'true' if r.enabled else 'false' }}"
+                        title="{{ 'Désactiver' if r.enabled else 'Activer' }} sur ce Pi" aria-label="{{ f.name }} actif sur ce Pi"><span></span></button>
+              </form>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+        </ul>
+        <p class="muted">{% if g.rotation %}Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.{% else %}Un fichier actif est tiré au hasard.{% endif %}
+          {% if not g.active %} Aucun actif : le Pi garde ce qu'il a déjà dans ce dossier.{% endif %}</p>
+        {% else %}<p class="muted">Aucun MP3 dans cette catégorie{% if is_admin() %} : ajoute-en depuis la page <a href="{{ url_for('web.audio') }}">MP3</a>{% endif %}.</p>{% endif %}
       </details>
     {% endfor %}
     </div>
+    <p class="muted">Un MP3 forcé est joué au prochain ezan à la place du MP3 prévu. S'il n'est pas encore sur le Pi à ce moment-là, le MP3 prévu est joué.
+      {% if is_admin() %}Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.{% endif %}</p>
   </details>
 </section>
 
-{% if is_admin() %}
-<section class="card">
+{# ------------------------------------------------------------------ Réglages #}
+<section class="card" id="reglages">
   <h2>Réglages</h2>
+  {% if is_admin() %}
   <form method="post" action="{{ url_for('web.device_settings', device_id=device.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row">
       <label>Nom <input name="name" value="{{ device.name }}" required></label>
       <label>Ville
         <select name="city_id"><option value="">— aucune —</option>
-          {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+          {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c.name | cap }}</option>{% endfor %}
         </select>
       </label>
-      <label class="check"><input type="checkbox" name="alert10" {% if device.settings.get('alert10', True) %}checked{% endif %}> Alerte 10 min</label>
-      <label class="check"><input type="checkbox" name="alert45" {% if device.settings.get('alert45', True) %}checked{% endif %}> Alerte 45 min</label>
+      <label class="check"><input type="checkbox" name="alert10" {% if device.settings.get('alert10', True) %}checked{% endif %}> Alerte 10 min avant</label>
+      <label class="check"><input type="checkbox" name="alert45" {% if device.settings.get('alert45', True) %}checked{% endif %}> Alerte 45 min avant</label>
+      <button>Enregistrer</button>
     </div>
-    <div class="playlists">
-    {% for cat in playlists.keys() %}
-      {% set custom = chosen.get(cat) is not none %}
-      <fieldset>
-        <legend>{{ cat }}</legend>
-        <label class="check"><input type="checkbox" name="all_{{ cat }}" {% if not custom %}checked{% endif %}
-               onchange="this.closest('fieldset').classList.toggle('all', this.checked)"> Tous les fichiers (y compris les futurs)</label>
-        <div class="choices">
-        {% for f in files if f.category == cat %}
-          <label class="check"><input type="checkbox" name="pl_{{ cat }}" value="{{ f.id }}" {% if f.id in playlists[cat] %}checked{% endif %}> {{ f.name }}</label>
-        {% else %}<span class="muted">Aucun fichier dans cette catégorie.</span>{% endfor %}
-        </div>
-      </fieldset>
-    {% endfor %}
-    </div>
-    <p class="muted">Sabah, akşam et ezan tournent dans l'ordre alphabétique ; oiseaux et alertes sont tirés au hasard.</p>
-    <button>Enregistrer</button>
+  </form>
+  {% else %}
+  <p>Ville : <strong>{{ city.name | cap if city else '—' }}</strong></p>
+  {% endif %}
+  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row restart-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anchor" value="reglages">
+    <button name="type" value="restart" class="secondary" onclick="return confirm('Redémarrer le script sur {{ device.name }} ?')">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg> Redémarrer le script</button>
+    <button name="type" value="reboot" class="danger" onclick="return confirm('Redémarrer le Pi {{ device.name }} ?')">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg> Redémarrer le Pi</button>
   </form>
 </section>
 
+{% if is_admin() %}
 <div class="grid">
   <section class="card">
     <h2>Utilisateurs ayant accès</h2>
@@ -200,6 +187,35 @@
   <p class="muted" id="log-info">{{ (device.log_lines or []) | length }} lignes conservées (1000 max). Le Pi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).</p>
 </section>
 {% endif %}
+
+{# ------------------------------------------------------------------ Historique des commandes #}
+<section class="card" id="commandes">
+  <details class="fold" {% if pending_count %}open{% endif %}>
+    <summary><h2 class="inline-h">Historique des commandes</h2>
+      <span class="muted">({{ commands | length }}{% if commands | length == 20 %} dernières{% endif %})</span>
+      {% if pending_count %}<span class="badge warn">{{ pending_count }} en attente</span>{% endif %}</summary>
+    <div class="table-wrap">
+    <table class="compact">
+      <thead><tr><th>Quand</th><th>Commande</th><th>Par</th><th>État</th><th></th></tr></thead>
+      <tbody>
+      {% for c in commands %}
+        <tr>
+          <td>{{ c.created_at | local('%d/%m %H:%M') }}</td>
+          <td>{{ command_labels[c.type] }}{% if c.payload.name %} : {{ c.payload.name }}{% endif %}</td>
+          <td>{{ c.username or '—' }}</td>
+          <td><span class="badge {{ {'done': 'ok', 'failed': 'bad', 'pending': 'warn'}.get(c.status, '') }}">{{ {'pending': 'en attente', 'done': 'effectuée', 'failed': 'échec', 'cancelled': 'annulée', 'expired': 'expirée'}[c.status] }}</span>
+            {% if c.acked_at %}<span class="muted">{{ c.acked_at | local('%H:%M') }}</span>{% endif %}
+            {% if c.result %}<span class="muted" title="{{ c.result }}">ⓘ</span>{% endif %}</td>
+          <td>{% if c.status == 'pending' %}
+            <form method="post" action="{{ url_for('web.cancel_command', device_id=device.id, cid=c.id) }}" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">annuler</button></form>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="5" class="muted">Aucune commande.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </details>
+</section>
 {% endblock %}
 {% block scripts %}{% if is_admin() %}
 <script>
