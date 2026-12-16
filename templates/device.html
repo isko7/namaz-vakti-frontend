@@ -5,7 +5,7 @@
 {% set s = st.status %}
 <div class="device-head">
   <div class="device-title">
-    <h1>{{ city.name | cap if city else device.name }}</h1>
+    <h1>{{ device.name }}{% if city %} <span class="title-sep">–</span> {{ city.name | cap }}{% endif %}</h1>
     <div class="device-badges">
       {% if device.revoked %}<span class="badge bad">jeton révoqué</span>{% endif %}
       {% if st.never_seen %}<span class="badge">jamais vu</span>{% elif st.online %}<span class="badge ok">en ligne</span>{% else %}<span class="badge bad">hors ligne</span>{% endif %}
