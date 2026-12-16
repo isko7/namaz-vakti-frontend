@@ -227,6 +227,7 @@
 </section>
 {% endif %}
 
+{% if is_admin() %}
 {# ------------------------------------------------------------------ Historique des commandes #}
 <section class="card" id="commandes">
   <details class="fold" {% if pending_count %}open{% endif %}>
@@ -255,6 +256,7 @@
     </div>
   </details>
 </section>
+{% endif %}
 {% endblock %}
 {% block scripts %}{% if is_admin() %}
 <script>
