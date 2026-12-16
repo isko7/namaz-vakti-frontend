@@ -182,3 +182,22 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   openTarget();
   window.addEventListener("hashchange", openTarget);
 })();
+
+// ---------------------------------------------------------------- menu mobile (bouton ☰)
+(() => {
+  const bar = document.getElementById("topbar");
+  const btn = document.getElementById("nav-toggle");
+  const backdrop = document.getElementById("nav-backdrop");
+  if (!bar || !btn) return;
+  const set = (open) => {
+    bar.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    btn.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+    backdrop.hidden = !open;
+  };
+  btn.addEventListener("click", () => set(!bar.classList.contains("open")));
+  backdrop.addEventListener("click", () => set(false));
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && bar.classList.contains("open")) { set(false); btn.focus(); } });
+  document.querySelectorAll("#nav-panel a").forEach((a) => a.addEventListener("click", () => set(false)));
+  window.matchMedia("(min-width: 861px)").addEventListener("change", (m) => { if (m.matches) set(false); });
+})();
