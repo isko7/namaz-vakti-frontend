@@ -128,10 +128,10 @@
 {% set total_active = ezan_list | sum(attribute='active', start=[]) %}
 {% set missing = total_active | reject('in', present) | list %}
 <section class="card" id="ezan">
-  <details class="fold" open>
+  <details class="fold">
     <summary><h2 class="inline-h">Liste des Ezan</h2>
-      <span class="muted">{{ total_active | length }} actif{{ 's' if total_active | length != 1 }} sur {{ files | length }}</span>
-      {% if missing %}<span class="badge warn">{{ missing | length }} en attente sur la Raspi</span>{% elif total_active %}<span class="badge ok">tout est sur la Raspi</span>{% endif %}</summary>
+      <span class="muted fold-sub">{{ total_active | length }} actif{{ 's' if total_active | length != 1 }} sur {{ files | length }}
+      {%- if missing %} <span class="badge warn">{{ missing | length }} en attente sur la Raspi</span>{% elif total_active %} <span class="badge ok">tout est sur la Raspi</span>{% endif %}</span></summary>
 
     <p class="muted legend">
       <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
