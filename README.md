@@ -64,11 +64,11 @@ Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Pis les tél
     "alerts": { "alert10": true, "alert45": true },
     "files": [{ "id": 1, "category": "ezan", "name": "x.mp3", "sha256": "…", "size": 123, "url": "https://…blob.vercel-storage.com/…" }],
     "playlists": { "sabah": [1], "aksam": [], "ezan": [], "bird": [], "alert10": [], "alert45": [] },
-    "commands": [{ "id": "<uuid>", "type": "reboot|restart|play_next|play_now", "payload": {}, "created_at": "…" }],
+    "commands": [{ "id": "<uuid>", "type": "reboot|restart|play_now", "payload": {}, "created_at": "…" }],
     "agent": { "version": "2.0.1", "url": "…", "sha256": "…" }, "poll_interval": 60, … } }
 ```
 
-Une commande non exécutée expire au bout de 24 h. Un MP3 forcé remplace le MP3 forcé précédent.
+Une commande non exécutée expire au bout de 24 h.
 
 ## Développement local
 

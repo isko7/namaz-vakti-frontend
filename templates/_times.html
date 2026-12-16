@@ -18,15 +18,15 @@
           {% set slot = schedule.get(d.date ~ '|' ~ key) %}
           {% set p = plan.get(d.date ~ '|' ~ key) %}
           {% set past = (d.date ~ ' ' ~ t) <= now_local %}
-          <td data-time="{{ t }}" data-name="{{ name }}" class="slot-cell{{ ' assigned' if slot }}{{ ' forced' if p and p.kind == 'forced' }}{{ ' past' if past }}">
+          <td data-time="{{ t }}" data-name="{{ name }}" class="slot-cell{{ ' assigned' if slot }}{{ ' past' if past }}">
             {% if past %}<span class="slot-time">{{ t }}</span>
               {% if slot %}<span class="slot-label" title="{{ slot.name }}">♪ {{ slot.name }}</span>{% endif %}
             {% else %}
             <button type="button" class="slot-btn" data-date="{{ d.date }}" data-prayer="{{ key }}"
                     data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}"
-                    title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p and p.kind == 'forced' %}MP3 forcé au prochain ezan : {{ p.name }}{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
+                    title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
               <span class="slot-time">{{ t }}</span>
-              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% elif p.kind == 'forced' %}⏭ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur le Pi">⏳</span>{% endif %}</span>
+              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur le Pi">⏳</span>{% endif %}</span>
               {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}
             </button>
             {% endif %}
