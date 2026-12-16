@@ -187,6 +187,12 @@ def device_detail(device_id):
     ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
                                status["status"].get("rotation"), forced_id)
     ctx["rotation_known"] = "rotation" in status["status"]
+    # Prochains ezan (hors Güneş) pour le compte à rebours de l'en-tête, avec l'ezan prévu.
+    ctx["next_ezans"] = [
+        {"date": d["date"], "time": d["times"][p], "name": PRAYER_NAMES[p],
+         "file": (ctx["plan"].get(f"{d['date']}|{p}") or {}).get("name", "").removesuffix(".mp3")}
+        for d in ctx["week"] for p in ("fajr", "dhuhr", "asr", "maghrib", "isha") if d["times"].get(p)
+    ]
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")

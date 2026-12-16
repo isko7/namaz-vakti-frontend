@@ -241,3 +241,59 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });       // clic sur le fond
   dlg.addEventListener("close", () => { sel.disabled = false; sel.required = true; });
 })();
+
+// ---------------------------------------------------------------- compte à rebours du prochain ezan (page appareil)
+(() => {
+  const box = document.getElementById("countdown");
+  if (!box) return;
+  const ezans = JSON.parse(box.dataset.ezans || "[]");
+  const tz = document.documentElement.dataset.tz || "Europe/Paris";
+  const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const DAY = 86400;
+  // Heure « murale » de Paris convertie en secondes depuis une origine commune (jours depuis 1970 × 86400 + secondes du jour).
+  const wall = (date, h, m, sec) => Date.UTC(...date.split("-").map((v, i) => (i === 1 ? v - 1 : +v))) / 1000 + h * 3600 + m * 60 + sec;
+  const nowWall = () => {
+    const p = Object.fromEntries(fmt.formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return wall(`${p.year}-${p.month}-${p.day}`, +p.hour, +p.minute, +p.second);
+  };
+  const items = ezans.map((e) => { const [h, m] = e.time.split(":").map(Number); return { ...e, at: wall(e.date, h, m, 0) }; });
+  const name = box.querySelector(".cd-name"), time = box.querySelector(".cd-time");
+  const clock = box.querySelector(".cd-clock"), file = box.querySelector(".cd-file");
+  const pad = (n) => String(n).padStart(2, "0");
+  function tick() {
+    const now = nowWall();
+    const next = items.find((e) => e.at > now);
+    if (!next) { box.hidden = true; return; }
+    const left = next.at - now;
+    name.textContent = next.name;
+    time.textContent = next.time;
+    const days = Math.floor(left / DAY);
+    const rest = left % DAY;
+    clock.textContent = `${days ? days + " j " : ""}${pad(Math.floor(rest / 3600))}:${pad(Math.floor((rest % 3600) / 60))}:${pad(rest % 60)}`;
+    file.textContent = next.file ? `♪ ${next.file}` : "";
+    box.classList.toggle("urgent", left <= 10 * 60);
+    box.classList.toggle("soon", left > 10 * 60 && left <= 45 * 60);
+  }
+  tick();
+  setTimeout(() => { tick(); setInterval(tick, 1000); }, 1000 - (Date.now() % 1000));
+})();
+
+// ---------------------------------------------------------------- heure actuelle (page appareil)
+(() => {
+  const t = document.getElementById("nc-time");
+  if (!t) return;
+  const d = document.getElementById("nc-date");
+  const tz = document.documentElement.dataset.tz || "Europe/Paris";
+  const timeFmt = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const dateFmt = new Intl.DateTimeFormat("fr-FR", { timeZone: tz, weekday: "long", day: "numeric", month: "long" });
+  const tick = () => {
+    const now = timeFmt.format(new Date());
+    const [hm, sec] = [now.slice(0, 5), now.slice(6, 8)];
+    t.innerHTML = `${hm}<span class="sec">:${sec}</span>`;
+    d.textContent = dateFmt.format(new Date());
+  };
+  tick();
+  // Aligné sur le changement de seconde pour que l'horloge et le compte à rebours tournent ensemble.
+  setTimeout(() => { tick(); setInterval(tick, 1000); }, 1000 - (Date.now() % 1000));
+})();
