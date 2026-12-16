@@ -169,3 +169,16 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     audio.paused ? audio.play() : audio.pause();
   });
 })();
+
+// ---------------------------------------------------------------- ouvrir la section visée par l'ancre (#cat-ezan…)
+(() => {
+  const openTarget = () => {
+    if (!location.hash) return;
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (!el) return;
+    for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
+    el.scrollIntoView({ block: "start" });
+  };
+  openTarget();
+  window.addEventListener("hashchange", openTarget);
+})();

@@ -56,7 +56,7 @@
     <div class="cat-list">
     {% for g in ezan_list %}
       {% set cat_missing = g.active | reject('in', present) | list %}
-      <details class="cat" id="cat-{{ g.cat }}" {% if cat_missing or g.cat in ('sabah', 'aksam', 'ezan') %}open{% endif %}>
+      <details class="cat" id="cat-{{ g.cat }}">
         <summary>
           <strong>{{ g.label }}</strong> <span class="muted">· {{ g.cat | catname }}</span>
           <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
