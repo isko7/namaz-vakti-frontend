@@ -227,10 +227,15 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     const all = [...document.getElementById("slot-all").options];
     const mine = all.filter((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
     sel.replaceChildren(...mine.map((o) => o.cloneNode(true)));
+    // Par défaut : l'ezan déjà choisi pour ce créneau, sinon celui prévu par la rotation.
+    const planned = btn.dataset.planned;
+    const plannedOpt = [...sel.options].find((o) => o.value === planned);
+    if (plannedOpt && !current) plannedOpt.textContent += " — prévu";
     const empty = mine.length === 0;
     document.getElementById("slot-empty").hidden = !empty;
     form.querySelector("button[type=submit]:not(#slot-clear)").disabled = empty;
-    if (current && mine.some((o) => o.value === current)) sel.value = current;
+    const preferred = current || planned;
+    if (preferred && mine.some((o) => o.value === preferred)) sel.value = preferred;
     clear.hidden = !current;
     syncPreview();
     dlg.showModal();
