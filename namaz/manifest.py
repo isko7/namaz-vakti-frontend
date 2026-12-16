@@ -17,6 +17,17 @@ CATEGORY_LABELS = {
     "alert45": "Alerte 45 min avant",
 }
 MANIFEST_SCHEMA = 1
+SCHEDULABLE = ("fajr", "dhuhr", "asr", "maghrib", "isha")
+
+
+def scheduled_slots(device_id, since_days=1):
+    """Créneaux programmés (jour + prière → MP3) à partir d'hier, MP3 supprimés exclus."""
+    return db.query(
+        """SELECT s.day, s.prayer, s.audio_id, a.name, a.category FROM device_schedule s
+           JOIN audio_files a ON a.id = s.audio_id AND NOT a.deleted
+           WHERE s.device_id = %s AND s.day >= current_date - %s ORDER BY s.day, s.prayer""",
+        (device_id, since_days),
+    )
 
 
 def poll_interval():
@@ -89,7 +100,9 @@ def build(device):
     playlists = resolve_playlists(device, all_files)
 
     commands = pending_commands(device["id"])
+    slots = scheduled_slots(device["id"])
     needed = {fid for ids in playlists.values() for fid in ids}
+    needed.update(s["audio_id"] for s in slots)  # téléchargés à l'avance par le Pi
     for c in commands:
         fid = (c["payload"] or {}).get("audio_id")
         if fid in by_id:
@@ -120,6 +133,8 @@ def build(device):
         },
         "files": [_file_entry(by_id[fid]) for fid in sorted(needed)],
         "playlists": playlists,
+        "scheduled": [{"date": s["day"].isoformat(), "prayer": s["prayer"], "audio_id": s["audio_id"], "name": s["name"]}
+                      for s in slots],
         "commands": [
             {"id": str(c["id"]), "type": c["type"], "payload": c["payload"] or {}, "created_at": c["created_at"].isoformat()}
             for c in commands

@@ -13,11 +13,38 @@
 </div>
 
 {% if city %}
-<section class="card">
+<section class="card" id="horaires">
   <h2>Horaires — {{ city.name | cap }} <span class="muted">· 7 prochains jours</span></h2>
-  {{ week_table(week) }}
-  <p class="muted">Horaires envoyés au Pi avec son manifeste.</p>
+  {{ week_table(week, schedule, now_local, present) }}
+  <p class="muted">Clique sur un horaire pour choisir l'ezan joué à ce moment-là (♪ = ezan choisi, ⏳ = pas encore téléchargé par le Pi).
+    Sans choix, le Pi joue l'ezan prévu par la rotation. Un MP3 « forcé au prochain ezan » reste prioritaire.</p>
 </section>
+
+<dialog id="slot-dialog" class="slot-dialog" aria-labelledby="slot-title">
+  <form method="post" action="{{ url_for('web.device_schedule', device_id=device.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="date"><input type="hidden" name="prayer">
+    <h2 id="slot-title">Choisir l'ezan</h2>
+    <p class="muted" id="slot-sub"></p>
+    <label>Ezan joué
+      <span class="slot-pick">
+        <select name="audio_id" required>
+          {% for g in ezan_list if g.rows %}
+            <optgroup label="{{ g.label }}">
+              {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name }}</option>{% endfor %}
+            </optgroup>
+          {% endfor %}
+        </select>
+        <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="Écouter le MP3 choisi" title="Écouter ici"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+      </span>
+    </label>
+    <div class="dialog-actions">
+      <button type="submit">Appliquer</button>
+      <button type="submit" class="secondary" id="slot-clear" formnovalidate>Retirer le choix</button>
+      <button type="button" class="link" id="slot-cancel">Annuler</button>
+    </div>
+  </form>
+</dialog>
 {% endif %}
 
 <section class="card">
@@ -25,7 +52,7 @@
   <dl>
     <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
     <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event | cap }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
-    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event | cap }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
+    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event | cap }} à {{ s.next_event.at | local('%H:%M') }}{% if s.next_event.file %} — ♪ {{ s.next_event.file }}{% endif %}{% else %}—{% endif %}</dd>
     <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
     <dt>Horaires du jour (Pi)</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
     <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>

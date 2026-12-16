@@ -131,4 +131,5 @@ def cron_prayer_times():
     report = diyanet.refresh_all()
     db.execute("UPDATE commands SET status = 'expired' WHERE status = 'pending' AND expires_at <= now()")
     db.execute("DELETE FROM audit_log WHERE at < now() - interval '365 days'")
+    db.execute("DELETE FROM device_schedule WHERE day < current_date - 7")
     return jsonify(ok=True, cities=report)

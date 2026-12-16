@@ -1,5 +1,6 @@
 {# Tableau des 7 prochains jours ; le vakit en cours est surligné par app.js (heure de Paris). #}
-{% macro week_table(week) %}
+{# schedule (page appareil) : {"AAAA-MM-JJ|prière": créneau programmé} → cellules cliquables. #}
+{% macro week_table(week, schedule=none, now_local='', present=()) %}
 {% if week %}
 <div class="week-status muted" aria-live="polite"></div>
 <div class="table-wrap">
@@ -12,7 +13,26 @@
     <tr data-date="{{ d.date }}">
       <th scope="row"><span class="wd">{{ d.weekday }}</span> {{ d.day }}</th>
       {% for key, name in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
-        <td data-time="{{ d.times.get(key, '') }}" data-name="{{ name }}">{{ d.times.get(key, '—') }}</td>
+        {% set t = d.times.get(key, '') %}
+        {% if schedule is not none and key != 'sunrise' and t %}
+          {% set slot = schedule.get(d.date ~ '|' ~ key) %}
+          {% set past = (d.date ~ ' ' ~ t) <= now_local %}
+          <td data-time="{{ t }}" data-name="{{ name }}" class="slot-cell{{ ' assigned' if slot }}{{ ' past' if past }}">
+            {% if past %}<span class="slot-time">{{ t }}</span>
+              {% if slot %}<span class="slot-label" title="{{ slot.name }}">♪ {{ slot.name }}</span>{% endif %}
+            {% else %}
+            <button type="button" class="slot-btn" data-date="{{ d.date }}" data-prayer="{{ key }}"
+                    data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}"
+                    title="{{ ('Ezan choisi : ' ~ slot.name ~ ' — cliquer pour changer') if slot else 'Choisir l\'ezan joué à ' ~ name ~ ' ' ~ t }}">
+              <span class="slot-time">{{ t }}</span>
+              {% if slot %}<span class="slot-label">♪ {{ slot.name }}{% if slot.audio_id not in present %} <span class="slot-wait" title="pas encore sur le Pi">⏳</span>{% endif %}</span>
+              {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}
+            </button>
+            {% endif %}
+          </td>
+        {% else %}
+          <td data-time="{{ t }}" data-name="{{ name }}">{{ t or '—' }}</td>
+        {% endif %}
       {% endfor %}
     </tr>
   {% endfor %}
