@@ -30,7 +30,6 @@
                     data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
                     title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
               <span class="slot-time">{{ t }}</span>
-              {% if key == 'maghrib' and ramazan and specials_on.get('iftar') %}<span class="slot-special" title="Son d'iftar avant l'ezan">🥁 iftar</span>{% endif %}
               {% if key == 'isha' and specials_on.get('sala') and (holy | selectattr('type', 'equalto', 'kandil') | list) %}<span class="slot-special" title="Salâ de Kandil avant l'ezan">☾ salâ</span>{% endif %}
               {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur la Raspi">⏳</span>{% endif %}</span>
               {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}

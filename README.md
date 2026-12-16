@@ -43,12 +43,12 @@ Chaque récupération Diyanet conserve, en plus des six horaires, la date hégir
 Sur la page d'un appareil :
 - **Horloge** : date hégirienne et phase de la lune (calculée dans le navigateur, sans image externe).
 - **En-tête « ciel »** : dégradé selon l'heure (aube, jour, crépuscule, nuit étoilée), arc du soleil entre les horaires avec le soleil ou la lune en direct, heure actuelle et compte à rebours.
-- **Calendrier hégirien** (repliable, état mémorisé) : grille du mois, lune de chaque jour, jours saints de l'année.
+- **Calendrier hégirien** (replié à l'arrivée sur la page, les puces de l'en-tête l'ouvrent) : grille du mois, lune de chaque jour, jours saints de l'année.
 - **Puces des jours saints** : Kandil du soir (Regaip, Miraç, Berat, Kadir, Mevlid), Bayram, arife, Ramazan, et à venir (prochaine nuit sainte, début du Ramazan, compte à rebours jusqu'au Bayram). Les dates au-delà de la semaine Diyanet sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet, et marquées « date estimée ».
 - **Ramazan** : le compte à rebours vise l'iftar (« İftar · 17:08 », avec la durée du jeûne du jour), puis la fin du sahur (« İmsak · 06:58 »).
 - **La journée** : arc du soleil en temps réel entre les horaires (ciel qui change de couleur, lune la nuit).
-- **Kıble** : calculée à partir des coordonnées de la ville (trouvées automatiquement via Open-Meteo, ou saisies sur la page Villes). La boussole montre la direction de La Mecque et le soleil en direct. Elle donne l'heure du jour où le soleil est face à la Kıble (ou dans le dos), sinon la prochaine date : en hiver en France, le soleil ne passe pas dans cette direction, et Diyanet ne donne alors pas d'heure. Sur téléphone, la boussole peut suivre l'orientation de l'appareil.
-- **Sons spéciaux** (catégories MP3 « Son d'iftar » et « Salâ de Kandil », désactivées par défaut sur chaque Raspi) : son d'iftar avant l'Akşam pendant le Ramazan, salâ avant le Yatsı les soirs de Kandil. Nécessite l'agent Raspi 2.0.5.
+- **Kıble** : calculée à partir des coordonnées de la ville (trouvées automatiquement via Open-Meteo, ou saisies sur la page Villes). La boussole montre la direction de La Mecque et le soleil en direct. Elle donne l'heure du jour où le soleil est face à la Kıble (ou dans le dos), sinon la prochaine date : en hiver en France, le soleil ne passe pas dans cette direction, et Diyanet ne donne alors pas d'heure. Sur téléphone, la boussole peut suivre l'orientation de l'appareil. La carte est repliée à l'arrivée ; son titre donne la direction et la prochaine heure de la Kıble.
+- **Salâ de Kandil** (catégorie MP3 « Salâ de Kandil », désactivée par défaut sur chaque Raspi) : salâ avant le Yatsı les soirs de Kandil. Nécessite l'agent Raspi 2.0.5. Le son d'iftar a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
 
 Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
 

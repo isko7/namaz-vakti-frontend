@@ -381,6 +381,10 @@ const qText = document.getElementById("qibla-text");
 const qSub = document.getElementById("qibla-sub");
 const qPhone = document.getElementById("qibla-phone");
 const qHint = document.getElementById("qibla-hint");
+const qFold = document.getElementById("qibla-fold");
+const qSummary = document.getElementById("qibla-summary");
+// Résumé visible même quand la carte est repliée : direction et prochaine heure de la Kıble.
+const setQSummary = (t) => { if (qSummary && qSummary.textContent !== t) qSummary.textContent = t; };
 const GEO = DATA && DATA.geo;
 let compass = null, qDay = null, qInfo = null, heading = null;
 function buildCompass(bearing) {
@@ -456,6 +460,12 @@ function tickQibla() {
       const morning = sp.az < 180;   // avant midi solaire : le soleil n'est pas encore levé
       qSub.textContent += `${qSub.textContent ? " · " : ""}${morning ? "Le soleil n'est pas encore levé." : "Le soleil est couché."}`;
     }
+    let when = "";
+    if (aligned) when = "c'est maintenant !";
+    else if (qInfo.face && nowMs < qInfo.face) when = `aujourd'hui à ${fmtTime(qInfo.face)}`;
+    else if (qInfo.face) when = tomorrow.face ? `demain à ${fmtTime(tomorrow.face)}` : "";
+    else if (qInfo.next) when = `prochaine fois le ${dateFr(addDays(iso, qInfo.next.days), { day: "numeric", month: "long" })} à ${fmtTime(qInfo.next.face)}`;
+    setQSummary(`${Math.round(bearing)}°${when ? ` · ${when}` : ""}`);
   } else {
     // Sans coordonnées : heure donnée par Diyanet, si elle existe.
     const d = dayOf(iso);
@@ -468,6 +478,7 @@ function tickQibla() {
     qText.innerHTML = delta < 0 ? `Aujourd'hui à <strong>${q}</strong>, tourne-toi face au soleil : c'est la Kıble.`
       : `C'était à <strong>${q}</strong> : face au soleil, on regardait la Kıble.`;
     qSub.textContent = delta < 0 ? `Dans ${human(-delta)}` : "";
+    setQSummary(delta < 0 ? `aujourd'hui à ${q}` : `c'était à ${q}`);
   }
 }
 // Boussole du téléphone : la rose tourne pour que la Kaaba indique la vraie direction.
@@ -503,6 +514,8 @@ qPhone?.addEventListener("click", async () => {
     qHint.textContent = `Boussole indisponible : ${err.message}.`;
   }
 });
+// Carte repliée : on arrête la boussole du téléphone (inutile de suivre les capteurs).
+qFold?.addEventListener("toggle", () => { if (!qFold.open && qPhone?.dataset.on) qPhone.click(); });
 
 // ------------------------------------------------------------------ calendrier hégirien (repliable)
 const cal = document.getElementById("hijri-cal");
@@ -561,11 +574,12 @@ function renderCalendar() {
       <span class="hl-in">${u.i === 0 ? "aujourd'hui" : u.i === 1 ? "demain" : `dans ${u.i} j`}</span></li>`).join("");
   const next = up.find((u) => u.i > 0);
   const th = hijriOf(today);
-  calSummary.textContent = `· ${th ? `${MONTHS[th.h[1] - 1]} ${th.h[0]}` : ""}${next ? ` · prochain : ${next.name} dans ${next.i} j` : ""}`;
+  calSummary.textContent = [th ? `${MONTHS[th.h[1] - 1]} ${th.h[0]}` : "",
+    next ? `prochain : ${next.name} ${next.i === 1 ? "demain" : `dans\u00a0${next.i}\u00a0j`}` : ""].filter(Boolean).join(" · ");
 }
 if (cal) {
-  try { cal.open = localStorage.getItem("hijriCalOpen") === "1"; } catch (e) { /* ignore */ }
-  cal.addEventListener("toggle", () => { try { localStorage.setItem("hijriCalOpen", cal.open ? "1" : "0"); } catch (e) { /* ignore */ } });
+  // Toujours replié à l'arrivée sur la page (les pastilles de l'en-tête l'ouvrent) : on oublie l'ancien état mémorisé.
+  try { localStorage.removeItem("hijriCalOpen"); } catch (e) { /* ignore */ }
   const move = (dir) => {
     const list = monthDays(calAnchor || todayIso());
     if (list.length) calAnchor = dir < 0 ? addDays(list[0].iso, -1) : addDays(list[list.length - 1].iso, 1);

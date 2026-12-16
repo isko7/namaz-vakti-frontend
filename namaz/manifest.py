@@ -5,7 +5,10 @@ import os
 
 from . import db, hijri
 
-CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45", "iftar", "sala")
+CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45", "sala")
+# Catégories retirées : plus envoyées aux Raspis ni proposées à l'ajout. Leurs anciens fichiers restent
+# listés sur la page MP3 pour pouvoir les supprimer (la contrainte SQL les accepte toujours).
+RETIRED_CATEGORIES = {"iftar": "Son d'iftar (retiré : plus joué par les Raspis)"}
 # Nom court affiché (orthographe turque).
 CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "bird": "Bird", "alert10": "Alert10",
                   "alert45": "Alert45", "iftar": "İftar", "sala": "Salâ"}
@@ -16,24 +19,21 @@ CATEGORY_LABELS = {
     "bird": "Lever du soleil (oiseaux)",
     "alert10": "Alerte 10 min avant",
     "alert45": "Alerte 45 min avant",
-    "iftar": "Son d'iftar (davul, top) — Ramazan",
     "sala": "Salâ de Kandil",
 }
 # Catégories jouées seulement certains jours, et désactivées par défaut sur chaque Raspi.
-SPECIAL_DEFAULTS = {"iftar": False, "sala": False}
+SPECIAL_DEFAULTS = {"sala": False}
 
 
 def specials_for(days_times, settings):
     """Sons spéciaux à jouer juste avant un ezan, calculés avec les dates hégiriennes de Diyanet :
-    son d'iftar avant l'Akşam pendant le Ramazan, salâ avant le Yatsı les soirs de Kandil."""
+    salâ avant le Yatsı les soirs de Kandil."""
     settings = settings or {}
     infos = [hijri.day_info(d, t) for d, t in days_times]
     events = hijri.events_for(infos)
     out = []
     for d, _ in days_times:
         ev = events.get(d)
-        if settings.get("iftar", SPECIAL_DEFAULTS["iftar"]) and hijri.is_ramazan(ev):
-            out.append({"date": d.isoformat(), "prayer": "maghrib", "category": "iftar"})
         if settings.get("sala", SPECIAL_DEFAULTS["sala"]) and hijri.is_kandil_eve(ev):
             name = next(e["name"] for e in ev if e["type"] == "kandil")
             out.append({"date": d.isoformat(), "prayer": "isha", "category": "sala", "name": name})
