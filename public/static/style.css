@@ -39,21 +39,64 @@ main { max-width:1200px; margin:0 auto; padding:24px 16px 64px; }
 h1 { font-size:1.6rem; margin:.2em 0 .6em; } h2 { font-size:1.15rem; margin:0 0 .8em; } h3 { font-size:1rem; margin:1.2em 0 .5em; }
 
 /* ------------------------------------------------------------ header */
-.topbar { display:flex; gap:12px 24px; align-items:center; padding:10px 20px; background:var(--top); color:var(--top-text);
-          position:sticky; top:0; z-index:10; flex-wrap:wrap; }
+.topbar { display:flex; gap:12px 20px; align-items:center; padding:0 20px; height:56px; background:var(--top); color:var(--top-text);
+          position:sticky; top:0; z-index:30; box-shadow:0 1px 0 rgba(0,0,0,.08); }
 .topbar a, .topbar .link { color:var(--top-text); text-decoration:none; }
-.topbar nav { display:flex; gap:4px; flex:1; overflow-x:auto; scrollbar-width:none; }
+.brand { display:inline-flex; align-items:center; gap:8px; font-weight:700; white-space:nowrap; font-size:1.02rem; }
+.brand-ic { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.nav-panel { display:flex; align-items:center; gap:20px; flex:1; min-width:0; }
+.topbar nav { display:flex; gap:2px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
 .topbar nav::-webkit-scrollbar { display:none; }
-.topbar nav a { padding:4px 10px; border-radius:6px; white-space:nowrap; opacity:.85; }
+.topbar nav a { display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:8px; white-space:nowrap; opacity:.85; }
 .topbar nav a:hover, .topbar nav a.active { background:rgba(255,255,255,.14); opacity:1; }
-.brand { font-weight:700; white-space:nowrap; }
-.me { display:flex; gap:12px; align-items:center; margin-left:auto; white-space:nowrap; }
-button.icon { background:rgba(255,255,255,.14); color:var(--top-text); width:34px; height:34px; padding:0; border-radius:50%;
+.nav-ic { width:17px; height:17px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.topbar nav .nav-ic { display:none; }
+.account { display:flex; align-items:center; gap:14px; white-space:nowrap; }
+.account form { margin:0; }
+.account-user, .account-logout { display:inline-flex; align-items:center; gap:6px; opacity:.9; }
+.account-user:hover, .account-logout:hover { opacity:1; }
+.account .nav-ic { width:16px; height:16px; }
+.account-logout { text-decoration:none !important; }
+.nav-only { display:none; }
+.top-actions { display:flex; align-items:center; gap:8px; margin-left:auto; }
+.nav-panel + .top-actions { margin-left:0; }
+button.icon { background:rgba(255,255,255,.14); color:var(--top-text); width:36px; height:36px; padding:0; border-radius:50%;
               display:inline-flex; align-items:center; justify-content:center; }
 button.icon svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; display:none; }
 #theme-toggle:not([data-mode]) .i-system, #theme-toggle[data-mode="system"] .i-system,
 #theme-toggle[data-mode="light"] .i-light, #theme-toggle[data-mode="dark"] .i-dark { display:block; }
 button.icon:hover { background:rgba(255,255,255,.24); }
+.nav-toggle { display:none !important; border-radius:10px; }
+.burger { width:18px; height:14px; position:relative; display:block; }
+.burger i { position:absolute; left:0; right:0; height:2px; border-radius:2px; background:currentColor; transition:transform .2s, opacity .2s, top .2s; }
+.burger i:nth-child(1) { top:0; } .burger i:nth-child(2) { top:6px; } .burger i:nth-child(3) { top:12px; }
+.topbar.open .burger i:nth-child(1) { top:6px; transform:rotate(45deg); }
+.topbar.open .burger i:nth-child(2) { opacity:0; }
+.topbar.open .burger i:nth-child(3) { top:6px; transform:rotate(-45deg); }
+.nav-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:25; }
+.nav-backdrop[hidden] { display:none; }
+
+@media (max-width: 860px) {
+  .topbar { padding:0 12px; height:54px; gap:10px; }
+  .nav-toggle { display:inline-flex !important; }
+  .nav-panel { position:fixed; top:54px; left:0; right:0; z-index:30; flex-direction:column; align-items:stretch; gap:0;
+               background:var(--top); padding:8px 10px 14px; box-shadow:0 12px 28px rgba(0,0,0,.25);
+               max-height:calc(100dvh - 54px); overflow-y:auto; border-radius:0 0 16px 16px;
+               transform:translateY(-8px); opacity:0; visibility:hidden; transition:transform .18s ease, opacity .18s ease, visibility 0s .18s; }
+  .topbar.open .nav-panel { transform:none; opacity:1; visibility:visible; transition:transform .18s ease, opacity .18s ease; }
+  .topbar nav { flex-direction:column; gap:2px; overflow:visible; }
+  .topbar nav a { padding:12px 12px; border-radius:10px; font-size:1.02rem; gap:12px; }
+  .topbar nav .nav-ic { display:block; width:20px; height:20px; }
+  .topbar nav a.active { background:rgba(255,255,255,.16); box-shadow:inset 3px 0 0 currentColor; }
+  .account { flex-direction:column; align-items:stretch; gap:2px; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,.18); }
+  .nav-panel + .top-actions { margin-left:auto; }
+  .account .account-user, .account button.account-logout { padding:12px; border-radius:10px; gap:12px; font-size:1rem; width:100%; text-align:left; }
+  .account .account-user:hover, .account button.account-logout:hover { background:rgba(255,255,255,.12); }
+  .account .nav-ic { width:20px; height:20px; }
+  .account-user { flex-wrap:wrap; }
+  .account-user .nav-only { display:block; flex-basis:100%; padding-left:32px; margin-top:-2px; opacity:.7; font-size:.8rem; }
+  .account-logout { justify-content:flex-start; }
+}
 
 /* ------------------------------------------------------------ blocs */
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-bottom:18px; box-shadow:var(--shadow); }
@@ -182,7 +225,7 @@ td.file-cell { display:flex; gap:8px; align-items:center; }
 body.has-player main { padding-bottom:110px; }
 
 /* ------------------------------------------------------------ liste des ezan */
-section[id], details[id] { scroll-margin-top:84px; }
+section[id], details[id] { scroll-margin-top:72px; }
 svg.ic { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-3px; }
 .legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 10px; }
 .legend-item { display:inline-flex; align-items:center; gap:6px; }
@@ -217,9 +260,6 @@ ul.ezan-rows { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
   main { padding:16px 10px 48px; }
   h1 { font-size:1.35rem; }
   .card { padding:14px; border-radius:10px; }
-  .topbar { padding:8px 12px; gap:6px 12px; }
-  .topbar nav { order:3; flex-basis:100%; margin:0 -4px; }
-  .me { gap:10px; font-size:.9rem; }
   /* Les tableaux défilent horizontalement au lieu de déborder. */
   table:not(.week) { display:block; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; }
   table.week th, table.week td { padding:6px 2px; font-size:.8rem; }
