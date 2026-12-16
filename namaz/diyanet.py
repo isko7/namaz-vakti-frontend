@@ -1,5 +1,6 @@
 """Récupération des horaires de prière depuis l'API Diyanet (awqatsalah), remplace le script PHP d'OVH."""
 import os
+import re
 from datetime import datetime, timezone
 
 import requests
@@ -35,15 +36,39 @@ def authenticate():
     return token
 
 
+# Champs optionnels conservés en plus des six horaires (affichage : date hégirienne, Kıble, Kandil…).
+EXTRA_KEYS = {
+    "hijri": ("hijriDateLong",),
+    "hijri_short": ("hijriDateShort", "hijriDateShortIso8601"),
+    "qibla": ("qiblaTime",),
+    "astro_sunrise": ("astronomicalSunrise",),
+    "astro_sunset": ("astronomicalSunset",),
+}
+
+
 def parse_weekly(entries):
-    """[{gregorianDateShort: '11.12.2026', fajr: '06:45', ...}] -> {date: {fajr: ..}}"""
+    """[{gregorianDateShort: '11.12.2026', fajr: '06:45', ...}] -> {date: {fajr: .., hijri: .., qibla: ..}}"""
     out = {}
     for entry in entries or []:
         try:
             day = datetime.strptime(entry["gregorianDateShort"], "%d.%m.%Y").date()
-            out[day] = {k: entry[k][:5] for k in TIME_KEYS}
+            times = {k: entry[k][:5] for k in TIME_KEYS}
         except (KeyError, ValueError, TypeError):
             continue
+        for key, sources in EXTRA_KEYS.items():
+            value = next((entry.get(src) for src in sources if entry.get(src)), None)
+            value = value.strip() if isinstance(value, str) else None
+            if not value:
+                continue
+            if key in ("qibla", "astro_sunrise", "astro_sunset"):
+                # Une vraie heure seulement (« 12:31 ») : ni vide, ni « 00:00 », ni texte.
+                if not re.fullmatch(r"\d{2}:\d{2}", value[:5]) or value[:5] == "00:00":
+                    continue
+                value = value[:5]
+            elif key == "hijri_short" and not re.search(r"\d+\D\d+\D\d+", value):
+                continue
+            times[key] = value
+        out[day] = times
     return out
 
 

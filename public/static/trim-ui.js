@@ -224,7 +224,7 @@ if (root) {
             tr.children[3].textContent = `échec : ${e.message}`;
           }
         }
-        progress.textContent = "Terminé : les Pis téléchargeront les nouvelles versions au prochain passage.";
+        progress.textContent = "Terminé : les Raspis téléchargeront les nouvelles versions au prochain passage.";
         const reload = Object.assign(document.createElement("button"), { textContent: "Recharger la page", className: "secondary" });
         reload.addEventListener("click", () => location.reload());
         go.replaceWith(reload);

@@ -1,0 +1,45 @@
+{# Bloc « État » : affiché dans la page appareil et rechargé toutes les 20 s par today.js. #}
+{% set s = st.status %}
+{% set temp = s.cpu_temp %}
+{% set up = s.uptime or 0 %}
+<div class="stat-grid">
+  <div class="stat">
+    <div class="stat-label">Connexion</div>
+    <div class="stat-value"><span class="dot {{ 'ok live' if st.online else ('idle' if st.never_seen else 'bad') }}"></span>
+      {{ 'En ligne' if st.online else ('Jamais connectée' if st.never_seen else 'Hors ligne') }}</div>
+    <div class="stat-sub">{% if device.last_seen_at %}Dernier contact <span data-since="{{ device.last_seen_at.isoformat() }}">{{ device.last_seen_at | ago }}</span>{% else %}Aucun contact pour l'instant{% endif %}
+      {% if not st.never_seen %} · {{ 'synchronisée' if st.synced else 'synchro en attente' }}{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Dernier ezan joué</div>
+    <div class="stat-value ellipsis" title="{{ s.last_played.file if s.last_played else '' }}">{{ (s.last_played.file | replace('.mp3', '')) if s.last_played else '—' }}</div>
+    <div class="stat-sub">{% if s.last_played %}{{ s.last_played.event | event }} · {{ s.last_played.at | local('%d/%m %H:%M') }}{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Prochain événement</div>
+    <div class="stat-value">{% if s.next_event %}{{ s.next_event.event | event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</div>
+    <div class="stat-sub ellipsis">{% if s.next_event and s.next_event.file %}♪ {{ s.next_event.file }}{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Température</div>
+    <div class="stat-value {{ 'bad-text' if temp and temp >= 80 else ('warn-text' if temp and temp >= 70 else '') }}">{{ (temp ~ ' °C') if temp else '—' }}</div>
+    <div class="stat-sub">{% if temp %}{{ 'trop chaud' if temp >= 80 else ('chaud' if temp >= 70 else 'normale') }}{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Disque libre</div>
+    <div class="stat-value {{ 'bad-text' if s.disk_free and s.disk_free < 200 * 1024 * 1024 else '' }}">{{ s.disk_free | filesize if s.disk_free else '—' }}</div>
+    <div class="stat-sub">{% if up %}Allumée depuis {% if up >= 86400 %}{{ up // 86400 }} j {% endif %}{{ (up % 86400) // 3600 }} h {{ (up % 3600) // 60 }} min{% endif %}</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Agent</div>
+    <div class="stat-value">{{ st.report.agent_version or '—' }}</div>
+    <div class="stat-sub">{% if is_admin() and st.report.ip %}IP {{ st.report.ip }}{% endif %}</div>
+  </div>
+</div>
+{% if s.times_stale %}<p class="flash error">La Raspi utilise des horaires périmés : elle n'a pas reçu de mise à jour depuis plus d'une semaine.</p>{% endif %}
+{% if s.errors %}
+<details class="fold errors-box">
+  <summary>⚠ {{ s.errors | length }} erreur{{ 's' if s.errors | length > 1 }} récente{{ 's' if s.errors | length > 1 }}</summary>
+  <ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</details>
+{% endif %}

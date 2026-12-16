@@ -3,7 +3,7 @@
 {% block content %}
 <div class="head">
   <h1>Appareils</h1>
-  {% if is_admin() %}<a class="button" href="{{ url_for('web.device_new') }}">+ Déclarer un Pi</a>{% endif %}
+  {% if is_admin() %}<a class="button" href="{{ url_for('web.device_new') }}">+ Déclarer une Raspi</a>{% endif %}
 </div>
 {% if not rows %}
   <p class="muted">{% if is_admin() %}Aucun appareil pour l'instant.{% else %}Aucun appareil ne t'a été attribué.{% endif %}</p>

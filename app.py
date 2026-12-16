@@ -51,6 +51,7 @@ def inject():
 
 app.add_template_filter(web.cap, "cap")
 app.add_template_filter(web.category_name, "catname")
+app.add_template_filter(web.event_label, "event")
 
 
 @app.template_filter("local")
@@ -93,6 +94,12 @@ def filesize(n):
             return f"{n:.0f} {unit}" if unit == "o" else f"{n:.1f} {unit}"
         n /= 1024
     return f"{n:.1f} To"
+
+
+@app.get("/favicon.ico")
+def favicon():
+    # Les navigateurs demandent /favicon.ico d'office : on sert l'icône PNG.
+    return app.send_static_file("favicon-32.png")
 
 
 @app.errorhandler(403)

@@ -1,6 +1,6 @@
 {# Tableau des 7 prochains jours ; le vakit en cours est surligné par app.js (heure de Paris). #}
 {# schedule (page appareil) : {"AAAA-MM-JJ|prière": créneau programmé} → cellules cliquables. #}
-{% macro week_table(week, schedule=none, now_local='', present=(), plan={}) %}
+{% macro week_table(week, schedule=none, now_local='', present=(), plan={}, specials_on={}) %}
 {% if week %}
 <div class="week-status muted" aria-live="polite"></div>
 <div class="table-wrap">
@@ -11,7 +11,11 @@
   <tbody>
   {% for d in week %}
     <tr data-date="{{ d.date }}">
-      <th scope="row"><span class="wd">{{ d.weekday }}</span> {{ d.day }}</th>
+      {% set holy = (d.events or []) | selectattr('type', 'in', ['kandil', 'bayram', 'arife', 'yilbasi', 'asure']) | list %}
+      {% set ramazan = (d.events or []) | selectattr('type', 'equalto', 'ramazan') | list %}
+      <th scope="row" {% if d.hijri %}title="{{ d.hijri }}"{% endif %}><span class="wd">{{ d.weekday }}</span> {{ d.day }}
+        {% for e in holy %}<span class="day-mark {{ e.type }}" title="{{ e.name }}{{ ' (ce soir)' if e.type == 'kandil' }}">✦ <span class="day-mark-name">{{ e.name }}</span></span>{% endfor %}
+        {% if ramazan and not holy %}<span class="day-mark ramazan" title="{{ ramazan[0].name }}">☾ <span class="day-mark-name">Ramazan</span></span>{% endif %}</th>
       {% for key, name in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
         {% set t = d.times.get(key, '') %}
         {% if schedule is not none and key != 'sunrise' and t %}
@@ -26,7 +30,9 @@
                     data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
                     title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
               <span class="slot-time">{{ t }}</span>
-              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur le Pi">⏳</span>{% endif %}</span>
+              {% if key == 'maghrib' and ramazan and specials_on.get('iftar') %}<span class="slot-special" title="Son d'iftar avant l'ezan">🥁 iftar</span>{% endif %}
+              {% if key == 'isha' and specials_on.get('sala') and (holy | selectattr('type', 'equalto', 'kandil') | list) %}<span class="slot-special" title="Salâ de Kandil avant l'ezan">☾ salâ</span>{% endif %}
+              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur la Raspi">⏳</span>{% endif %}</span>
               {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}
             </button>
             {% endif %}

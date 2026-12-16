@@ -119,3 +119,8 @@ CREATE TABLE IF NOT EXISTS device_schedule (
 
 -- v5 : le « MP3 forcé au prochain ezan » n'existe plus ; les forçages en attente sont annulés.
 UPDATE commands SET status = 'cancelled', result = 'fonction supprimée' WHERE type = 'play_next' AND status = 'pending';
+
+-- v6 : nouvelles catégories de MP3 (son d'iftar pendant le Ramazan, salâ des soirs de Kandil).
+ALTER TABLE audio_files DROP CONSTRAINT IF EXISTS audio_files_category_check;
+ALTER TABLE audio_files ADD CONSTRAINT audio_files_category_check
+    CHECK (category IN ('sabah', 'aksam', 'ezan', 'bird', 'alert10', 'alert45', 'iftar', 'sala'));

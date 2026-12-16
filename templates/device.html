@@ -16,28 +16,51 @@
   <div class="now-clock" aria-live="off">
     <div class="nc-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
     <div class="nc-date" id="nc-date"></div>
+    <div class="nc-hijri" id="nc-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></div>
   </div>
-  {% if next_ezans %}
-  <div class="countdown" id="countdown" data-ezans='{{ next_ezans | tojson }}' aria-live="off">
-    <div class="cd-label">Prochain ezan · <strong class="cd-name"></strong> à <strong class="cd-time"></strong></div>
-    <div class="cd-clock" role="timer" aria-label="Temps restant avant le prochain ezan">--:--:--</div>
-    <div class="cd-file"></div>
+  {% if today %}
+  <div class="countdown" id="countdown" aria-live="off">
+    <div class="cd-label" id="cd-label">&nbsp;</div>
+    <div class="cd-clock" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
+    <div class="cd-file" id="cd-sub"></div>
   </div>
   {% endif %}
   </div>
 </div>
 
+{% if today %}<script type="application/json" id="today-data">{{ today | tojson }}</script>{% endif %}
+<div class="holy-banner" id="holy-banner" hidden aria-live="polite"></div>
+
+{% if today %}
+{# ------------------------------------------------------------------ Aujourd'hui : arc du soleil + Kıble #}
+<section class="card today-card" id="aujourdhui">
+  <div class="today-grid">
+    <div class="sun-box">
+      <div class="head"><h2>La journée</h2><span class="muted" id="sun-now"></span></div>
+      <svg id="sun-arc" class="sun-arc" viewBox="0 0 640 290" role="img" aria-label="Course du soleil entre les horaires de prière"></svg>
+      <p class="muted sun-caption" id="sun-caption"></p>
+    </div>
+    <div class="qibla-box" id="qibla" hidden>
+      <div class="head"><h2>Kıble</h2></div>
+      <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
+      <p class="qibla-text" id="qibla-text"></p>
+      <p class="muted" id="qibla-sub"></p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% if city %}
 <section class="card" id="horaires">
   <h2>Horaires <span class="muted">· 7 prochains jours</span></h2>
-  {{ week_table(week, schedule, now_local, present, plan) }}
+  {{ week_table(week, schedule, now_local, present, plan, specials_on) }}
   <p class="muted legend">
     <span class="legend-item"><span class="legend-swatch rotation">Nom</span> prévu par la rotation</span>
     <span class="legend-item"><span class="legend-swatch chosen">♪ Nom</span> choisi pour ce créneau</span>
-    <span class="legend-item">⏳ pas encore sur le Pi</span>
+    <span class="legend-item">⏳ pas encore sur la Raspi</span>
   </p>
   <p class="muted">Clique sur un horaire pour choisir l'ezan joué à ce moment-là.
-    {% if not rotation_known %}La rotation affichée est approximative tant que le Pi n'a pas l'agent 2.0.3 (il indique sa position dans la rotation).{% endif %}</p>
+    {% if not rotation_known %}La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).{% endif %}</p>
 </section>
 
 <dialog id="slot-dialog" class="slot-dialog" aria-labelledby="slot-title">
@@ -52,7 +75,7 @@
         <select name="audio_id" required></select>
         <select id="slot-all" hidden disabled>
           {% for g in ezan_list if g.cat in ('sabah', 'aksam', 'ezan') %}
-            {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name }}{{ '' if r.enabled else ' — inactif sur ce Pi' }}</option>{% endfor %}
+            {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name }}{{ '' if r.enabled else ' — inactif sur cette Raspi' }}</option>{% endfor %}
           {% endfor %}
         </select>
         <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="Écouter le MP3 choisi" title="Écouter ici"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
@@ -67,22 +90,6 @@
 </dialog>
 {% endif %}
 
-<section class="card">
-  <h2>État</h2>
-  <dl>
-    <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
-    <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event | cap }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
-    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event | cap }} à {{ s.next_event.at | local('%H:%M') }}{% if s.next_event.file %} — ♪ {{ s.next_event.file }}{% endif %}{% else %}—{% endif %}</dd>
-    <dt>Horaires du jour (Pi)</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
-    <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
-    <dt>Température</dt><dd>{{ (s.cpu_temp ~ ' °C') if s.cpu_temp else '—' }}</dd>
-    <dt>Uptime</dt><dd>{{ ((s.uptime // 3600) ~ ' h') if s.uptime else '—' }}</dd>
-    <dt>Agent</dt><dd>{{ st.report.agent_version or '—' }}</dd>
-    <dt>Adresse IP</dt><dd>{{ st.report.ip or '—' }}</dd>
-  </dl>
-  {% if s.errors %}<h3>Erreurs récentes</h3><ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-</section>
-
 {# ------------------------------------------------------------------ Liste des Ezan #}
 {% set total_active = ezan_list | sum(attribute='active', start=[]) %}
 {% set missing = total_active | reject('in', present) | list %}
@@ -90,12 +97,12 @@
   <details class="fold" open>
     <summary><h2 class="inline-h">Liste des Ezan</h2>
       <span class="muted">{{ total_active | length }} actif{{ 's' if total_active | length != 1 }} sur {{ files | length }}</span>
-      {% if missing %}<span class="badge warn">{{ missing | length }} en attente sur le Pi</span>{% elif total_active %}<span class="badge ok">tout est sur le Pi</span>{% endif %}</summary>
+      {% if missing %}<span class="badge warn">{{ missing | length }} en attente sur la Raspi</span>{% elif total_active %}<span class="badge ok">tout est sur la Raspi</span>{% endif %}</summary>
 
     <p class="muted legend">
       <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
-      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur le Pi maintenant</span>
-      <span class="legend-item"><span class="switch-mini"></span> actif / inactif sur ce Pi</span>
+      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur la Raspi maintenant</span>
+      <span class="legend-item"><span class="switch-mini"></span> actif / inactif sur cette Raspi</span>
     </p>
 
     <div class="cat-list">
@@ -107,8 +114,20 @@
           <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
           {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
           {% elif g.active %}<span class="badge ok">ok</span>{% else %}<span class="badge">aucun actif</span>{% endif %}
-          {% if g.cat == 'alert10' and not device.settings.get('alert10', True) %}<span class="badge bad">alerte coupée</span>{% endif %}
-          {% if g.cat == 'alert45' and not device.settings.get('alert45', True) %}<span class="badge bad">alerte coupée</span>{% endif %}
+          {% if g.cat in ('alert10', 'alert45', 'iftar', 'sala') %}
+          {% set on = specials_on[g.cat] if g.cat in specials_on else device.settings.get(g.cat, True) %}
+          {% set what = {'alert10': "l'alerte 10 min avant l'ezan", 'alert45': "l'alerte 45 min avant l'ezan",
+                         'iftar': "le son d'iftar (avant l'Akşam, pendant le Ramazan)", 'sala': "le salâ (avant le Yatsı, les soirs de Kandil)"}[g.cat] %}
+          {% set state = {'alert10': ('alerte active', 'alerte coupée'), 'alert45': ('alerte active', 'alerte coupée'),
+                          'iftar': ('joué pendant le Ramazan', 'désactivé'), 'sala': ('joué les soirs de Kandil', 'désactivé')}[g.cat] %}
+          <form method="post" action="{{ url_for('web.device_alert_toggle', device_id=device.id, kind=g.cat) }}" class="alert-switch">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="enabled" value="{{ '0' if on else '1' }}">
+            <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" title="{{ 'Couper' if on else 'Activer' }} {{ what }}"
+                    aria-label="{{ what | capitalize }}"><span></span></button>
+            <span class="alert-state {{ 'on' if on else 'off' }}">{{ state[0] if on else state[1] }}</span>
+          </form>
+          {% endif %}
         </summary>
         {% if g.rows %}
         <ul class="ezan-rows">
@@ -120,7 +139,7 @@
               <span class="ezan-meta">
                 <span class="muted">{{ f.size | filesize }}</span>
                 {% if not r.enabled %}<span class="badge">désactivé</span>
-                {% elif f.id in present %}<span class="badge ok">sur le Pi</span>
+                {% elif f.id in present %}<span class="badge ok">sur la Raspi</span>
                 {% else %}<span class="badge warn">en attente</span>{% endif %}
               </span>
             </div>
@@ -128,21 +147,21 @@
               <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="audio_id" value="{{ f.id }}"><input type="hidden" name="anchor" value="cat-{{ g.cat }}">
-                <button class="icon-btn" name="type" value="play_now" title="Jouer sur le Pi maintenant" aria-label="Jouer {{ f.name }} sur le Pi maintenant">
+                <button class="icon-btn" name="type" value="play_now" title="Jouer sur la Raspi maintenant" aria-label="Jouer {{ f.name }} sur la Raspi maintenant">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
               </form>
               <form method="post" action="{{ url_for('web.device_file_toggle', device_id=device.id, audio_id=f.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="enabled" value="{{ '0' if r.enabled else '1' }}">
                 <button class="switch" role="switch" aria-checked="{{ 'true' if r.enabled else 'false' }}"
-                        title="{{ 'Désactiver' if r.enabled else 'Activer' }} sur ce Pi" aria-label="{{ f.name }} actif sur ce Pi"><span></span></button>
+                        title="{{ 'Désactiver' if r.enabled else 'Activer' }} sur cette Raspi" aria-label="{{ f.name }} actif sur cette Raspi"><span></span></button>
               </form>
             </div>
           </li>
         {% endfor %}
         </ul>
         <p class="muted">{% if g.rotation %}Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.{% else %}Un fichier actif est tiré au hasard.{% endif %}
-          {% if not g.active %} Aucun actif : le Pi garde ce qu'il a déjà dans ce dossier.{% endif %}</p>
+          {% if not g.active %} Aucun actif : la Raspi garde ce qu'elle a déjà dans ce dossier.{% endif %}</p>
         {% else %}<p class="muted">Aucun MP3 dans cette catégorie{% if is_admin() %} : ajoute-en depuis la page <a href="{{ url_for('web.audio') }}">MP3</a>{% endif %}.</p>{% endif %}
       </details>
     {% endfor %}
@@ -151,10 +170,35 @@
   </details>
 </section>
 
-{# ------------------------------------------------------------------ Réglages #}
-<section class="card" id="reglages">
-  <h2>Réglages</h2>
-  {% if is_admin() %}
+{# ------------------------------------------------------------------ État #}
+<section class="card" id="etat">
+  <div class="head"><h2>État de la Raspi</h2><span class="muted live-note" id="etat-refresh" title="Mis à jour automatiquement toutes les 20 s">● en direct</span></div>
+  <div id="etat-live" data-url="{{ url_for('web.device_status_fragment', device_id=device.id) }}">
+    {% include "_device_status.html" %}
+  </div>
+  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row restart-row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anchor" value="etat">
+    <button name="type" value="restart" class="secondary" onclick="return confirm('Redémarrer le script sur {{ device.name }} ?')">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg> Redémarrer le script</button>
+    <button name="type" value="reboot" class="danger" onclick="return confirm('Redémarrer la Raspi {{ device.name }} ?')">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg> Redémarrer la Raspi</button>
+  </form>
+</section>
+
+{# ------------------------------------------------------------------ Administration (admin) #}
+{% if is_admin() %}
+<section class="card admin-panel" id="admin">
+  <div class="admin-title"><h2>Administration</h2><span class="muted">visible uniquement par les admins</span></div>
+  <div class="tabs" role="tablist" aria-label="Administration de l'appareil">
+    <button type="button" role="tab" aria-controls="admin-params">Paramètres</button>
+    <button type="button" role="tab" aria-controls="admin-acces">Accès <span class="tab-count">{{ assigned | length }}</span></button>
+    <button type="button" role="tab" aria-controls="admin-logs">Logs</button>
+    <button type="button" role="tab" aria-controls="admin-commandes">Commandes{% if pending_count %} <span class="tab-count warn">{{ pending_count }}</span>{% endif %}</button>
+    <button type="button" role="tab" aria-controls="admin-jeton">Jeton &amp; suppression</button>
+  </div>
+
+  <div class="tab-panel" role="tabpanel" id="admin-params">
+    <p class="muted">Nom de l'appareil et ville utilisée pour les horaires.</p>
   <form method="post" action="{{ url_for('web.device_settings', device_id=device.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row">
@@ -164,27 +208,13 @@
           {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c.name | cap }}</option>{% endfor %}
         </select>
       </label>
-      <label class="check"><input type="checkbox" name="alert10" {% if device.settings.get('alert10', True) %}checked{% endif %}> Alerte 10 min avant</label>
-      <label class="check"><input type="checkbox" name="alert45" {% if device.settings.get('alert45', True) %}checked{% endif %}> Alerte 45 min avant</label>
       <button>Enregistrer</button>
     </div>
   </form>
-  {% else %}
-  <p>Ville : <strong>{{ city.name | cap if city else '—' }}</strong></p>
-  {% endif %}
-  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row restart-row">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anchor" value="reglages">
-    <button name="type" value="restart" class="secondary" onclick="return confirm('Redémarrer le script sur {{ device.name }} ?')">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg> Redémarrer le script</button>
-    <button name="type" value="reboot" class="danger" onclick="return confirm('Redémarrer le Pi {{ device.name }} ?')">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg> Redémarrer le Pi</button>
-  </form>
-</section>
+  </div>
 
-{% if is_admin() %}
-<div class="grid">
-  <section class="card">
-    <h2>Utilisateurs ayant accès</h2>
+  <div class="tab-panel" role="tabpanel" id="admin-acces" hidden>
+    <p class="muted">Utilisateurs simples qui peuvent voir et piloter cette Raspi. Les admins ont accès à tout.</p>
     <form method="post" action="{{ url_for('web.device_users', device_id=device.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% for u in users if u.role == 'user' %}
@@ -192,29 +222,11 @@
       {% else %}<p class="muted">Aucun utilisateur simple. Les admins ont accès à tout.</p>{% endfor %}
       <button>Enregistrer</button>
     </form>
-  </section>
+  </div>
 
-  <section class="card danger-zone">
-    <h2>Jeton et suppression</h2>
-    <form method="post" action="{{ url_for('web.device_token', device_id=device.id) }}" class="inline"
-          onsubmit="return confirm('L\'ancien jeton cessera de fonctionner. Continuer ?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Régénérer le jeton</button></form>
-    {% if not device.revoked %}
-    <form method="post" action="{{ url_for('web.device_revoke', device_id=device.id) }}" class="inline"
-          onsubmit="return confirm('Ce Pi ne pourra plus se synchroniser. Continuer ?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Révoquer le jeton</button></form>
-    {% endif %}
-    <form method="post" action="{{ url_for('web.device_delete', device_id=device.id) }}" class="row">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input name="confirm_name" placeholder="nom de l'appareil pour confirmer">
-      <button class="danger">Supprimer l'appareil</button>
-    </form>
-  </section>
-</div>
-
-<section class="card" id="logs" data-url="{{ url_for('web.device_logs', device_id=device.id) }}">
+  <div class="tab-panel" role="tabpanel" id="admin-logs" data-url="{{ url_for('web.device_logs', device_id=device.id) }}" hidden>
   <div class="head">
-    <h2>Logs du Pi</h2>
+    <p class="muted">Dernières lignes envoyées par la Raspi.</p>
     <div class="row">
       <label class="check">Lignes
         <select id="log-n"><option>50</option><option selected>200</option><option>500</option><option>1000</option></select></label>
@@ -223,17 +235,11 @@
     </div>
   </div>
   <pre class="log" id="log-box">{{ (device.log_lines or [])[-200:] | join('\n') or 'Aucune ligne reçue pour l\'instant.' }}</pre>
-  <p class="muted" id="log-info">{{ (device.log_lines or []) | length }} lignes conservées (1000 max). Le Pi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).</p>
-</section>
-{% endif %}
+  <p class="muted" id="log-info">{{ (device.log_lines or []) | length }} lignes conservées (1000 max). La Raspi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).</p>
+  </div>
 
-{% if is_admin() %}
-{# ------------------------------------------------------------------ Historique des commandes #}
-<section class="card" id="commandes">
-  <details class="fold" {% if pending_count %}open{% endif %}>
-    <summary><h2 class="inline-h">Historique des commandes</h2>
-      <span class="muted">({{ commands | length }}{% if commands | length == 20 %} dernières{% endif %})</span>
-      {% if pending_count %}<span class="badge warn">{{ pending_count }} en attente</span>{% endif %}</summary>
+  <div class="tab-panel" role="tabpanel" id="admin-commandes" hidden>
+    <p class="muted">Les 20 dernières commandes envoyées à cette Raspi.</p>
     <div class="table-wrap">
     <table class="compact">
       <thead><tr><th>Quand</th><th>Commande</th><th>Par</th><th>État</th><th></th></tr></thead>
@@ -254,16 +260,35 @@
       </tbody>
     </table>
     </div>
-  </details>
+  </div>
+
+  <div class="tab-panel danger-zone" role="tabpanel" id="admin-jeton" hidden>
+    <p class="muted">Le jeton permet à la Raspi de se connecter. Régénère-le si tu dois réinstaller la Raspi ; révoque-le s'il est perdu ou volé.</p>
+    <form method="post" action="{{ url_for('web.device_token', device_id=device.id) }}" class="inline"
+          onsubmit="return confirm('L\'ancien jeton cessera de fonctionner. Continuer ?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Régénérer le jeton</button></form>
+    {% if not device.revoked %}
+    <form method="post" action="{{ url_for('web.device_revoke', device_id=device.id) }}" class="inline"
+          onsubmit="return confirm('Cette Raspi ne pourra plus se synchroniser. Continuer ?')">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Révoquer le jeton</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('web.device_delete', device_id=device.id) }}" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="confirm_name" placeholder="nom de l'appareil pour confirmer">
+      <button class="danger">Supprimer l'appareil</button>
+    </form>
+  </div>
 </section>
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if is_admin() %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='today.js') }}" defer></script>
+{% if is_admin() %}
 <script>
 (() => {
   const box = document.getElementById("log-box"), info = document.getElementById("log-info");
   const sel = document.getElementById("log-n"), auto = document.getElementById("log-auto");
-  const btn = document.getElementById("log-refresh"), url = document.getElementById("logs").dataset.url;
+  const btn = document.getElementById("log-refresh"), url = document.getElementById("admin-logs").dataset.url;
   let timer = null;
   const toBottom = () => { box.scrollTop = box.scrollHeight; };
   async function refresh() {
@@ -276,7 +301,7 @@
       box.textContent = d.lines.length ? d.lines.join("\n") : "Aucune ligne reçue pour l'instant.";
       if (atBottom) toBottom();
       const seen = d.last_seen ? new Date(d.last_seen).toLocaleTimeString("fr-FR") : "jamais";
-      info.textContent = `${d.lines.length} / ${d.total} lignes · dernier contact du Pi : ${seen} · rafraîchi à ${new Date(d.fetched_at).toLocaleTimeString("fr-FR")}`;
+      info.textContent = `${d.lines.length} / ${d.total} lignes · dernier contact de la Raspi : ${seen} · rafraîchi à ${new Date(d.fetched_at).toLocaleTimeString("fr-FR")}`;
     } catch (e) {
       info.textContent = `Rafraîchissement impossible : ${e.message}`;
     } finally { btn.disabled = false; }

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Nouveau Pi{% endblock %}
+{% block title %}Nouvelle Raspi{% endblock %}
 {% block content %}
 <form method="post" class="card narrow">
-  <h1>Déclarer un Pi</h1>
+  <h1>Déclarer une Raspi</h1>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Nom <input name="name" required placeholder="ex. mosquee-chateaudun"></label>
   <label>Ville
@@ -11,6 +11,6 @@
     </select>
   </label>
   <button>Créer</button>
-  <p class="muted">Le jeton du Pi s'affichera une seule fois à l'étape suivante.</p>
+  <p class="muted">Le jeton de la Raspi s'affichera une seule fois à l'étape suivante.</p>
 </form>
 {% endblock %}

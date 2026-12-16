@@ -10,6 +10,10 @@
     // Appliqué avant l'affichage pour éviter un flash : thème choisi, sinon celui du système.
     (function () { try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {} })();
   </script>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="icon" href="{{ url_for('static', filename='favicon-32.png') }}" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='apple-touch-icon.png') }}">
+  <meta name="theme-color" content="#11665a">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
@@ -26,7 +30,7 @@
       <a href="{{ url_for('web.audio') }}" class="{{ 'active' if request.endpoint == 'web.audio' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.audio' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>MP3</span></a>
       <a href="{{ url_for('web.cities') }}" class="{{ 'active' if request.endpoint == 'web.cities' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.cities' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>Villes</span></a>
       <a href="{{ url_for('web.users') }}" class="{{ 'active' if request.endpoint == 'web.users' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.users' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg><span>Comptes</span></a>
-      <a href="{{ url_for('web.agent') }}" class="{{ 'active' if request.endpoint == 'web.agent' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.agent' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Agent Pi</span></a>
+      <a href="{{ url_for('web.agent') }}" class="{{ 'active' if request.endpoint == 'web.agent' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.agent' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Agent Raspi</span></a>
       <a href="{{ url_for('web.audit_log') }}" class="{{ 'active' if request.endpoint == 'web.audit_log' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.audit_log' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>Journal</span></a>
       {% endif %}
     </nav>

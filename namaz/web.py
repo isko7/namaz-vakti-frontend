@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, github, manifest
+from . import auth, blob, db, diyanet, github, hijri, manifest
 from .api import hash_token
 from .auth import admin_required, login_required
 
@@ -17,7 +17,7 @@ bp = Blueprint("web", __name__)
 
 USER_COMMANDS = ("reboot", "restart", "play_now")
 COMMAND_LABELS = {
-    "reboot": "Redémarrer le Pi",
+    "reboot": "Redémarrer la Raspi",
     "restart": "Redémarrer le script",
     "play_next": "MP3 forcé au prochain ezan (supprimé)",  # anciennes lignes de l'historique
     "play_now": "Jouer maintenant",
@@ -31,7 +31,7 @@ AGENT_PATH_RE = re.compile(r"^agent/namaz-vakti-[A-Za-z0-9._-]+\.py$")
 # --------------------------------------------------------------------------- helpers
 
 def device_status(device):
-    """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu du Pi."""
+    """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu de la Raspi."""
     now = datetime.now(timezone.utc)
     last = device["last_seen_at"]
     online = bool(last and now - last < timedelta(seconds=3 * manifest.poll_interval() + 30))
@@ -72,6 +72,19 @@ def category_name(cat):
     return manifest.CATEGORY_NAMES.get(cat) or cap(cat)
 
 
+EVENT_KINDS = {"ezan": "Ezan", "alert10": "Alerte 10 min ·", "alert45": "Alerte 45 min ·", "bird": "Oiseaux ·",
+               "iftar": "Son d'iftar ·", "sala": "Salâ ·"}
+
+
+def event_label(value):
+    """« alert10 Akşam » → « Alerte 10 min · Akşam », « ezan Öğle » → « Ezan Öğle »."""
+    value = str(value or "")
+    kind, _, rest = value.partition(" ")
+    if kind.lower() in EVENT_KINDS:
+        return f"{EVENT_KINDS[kind.lower()]} {rest}".strip()
+    return value[:1].upper() + value[1:]
+
+
 def cap(value):
     """Majuscule au début de chaque mot (« saint-denis » → « Saint-Denis »), sans toucher au reste."""
     return re.sub(r"(^|[\s\-'’])(\w)", lambda m: m.group(1) + m.group(2).upper(), str(value or ""))
@@ -90,8 +103,44 @@ def week_times(city_id, days=7):
         "SELECT day, times FROM prayer_times WHERE city_id = %s AND day >= %s ORDER BY day LIMIT %s",
         (city_id, local_today(), days),
     )
-    return [{"date": r["day"].isoformat(), "weekday": WEEKDAYS[r["day"].weekday()],
-             "day": f"{r['day']:%d/%m}", "times": r["times"]} for r in rows]
+    days = [{"date": r["day"].isoformat(), "weekday": WEEKDAYS[r["day"].weekday()],
+             "day": f"{r['day']:%d/%m}", "times": r["times"], "_d": r["day"]} for r in rows]
+    # Jours saints (Kandil, Bayram, Ramazan…) d'après les dates hégiriennes de Diyanet.
+    infos = [hijri.day_info(d["_d"], d["times"]) for d in days]
+    events = hijri.events_for(infos)
+    for d, info in zip(days, infos):
+        d["hijri"] = info["hijri_long"]
+        d["events"] = events.get(d.pop("_d"), [])
+    return days
+
+
+def today_data(city_id, plan, settings):
+    """Données de la page appareil pour today.js : horaires d'hier à J+7, dates hégiriennes, Kıble,
+    jours saints, ezan prévus. Tout le reste (lune, arc du soleil, Ramazan…) est calculé dans le navigateur."""
+    if not city_id:
+        return None
+    rows = db.query(
+        "SELECT day, times FROM prayer_times WHERE city_id = %s AND day >= %s ORDER BY day LIMIT 9",
+        (city_id, local_today() - timedelta(days=1)),
+    )
+    infos = [hijri.day_info(r["day"], r["times"]) for r in rows]
+    events = hijri.events_for(infos)
+    days = []
+    for r, info in zip(rows, infos):
+        iso = r["day"].isoformat()
+        days.append({
+            "date": iso,
+            "times": {k: r["times"].get(k) for k in ("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")},
+            "hijri": list(info["hijri"]) if info["hijri"] else None,
+            "hijri_long": info["hijri_long"],
+            "qibla": info["qibla"],
+            "events": events.get(r["day"], []),
+            "files": {p: (plan.get(f"{iso}|{p}") or {}).get("name", "").removesuffix(".mp3")
+                      for p in ("fajr", "dhuhr", "asr", "maghrib", "isha")},
+        })
+    settings = settings or {}
+    return {"tz": str(DISPLAY_TZ), "days": days,
+            "specials": {k: bool(settings.get(k, v)) for k, v in manifest.SPECIAL_DEFAULTS.items()}}
 
 
 # --------------------------------------------------------------------------- session
@@ -182,12 +231,9 @@ def device_detail(device_id):
     ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
                                status["status"].get("rotation"))
     ctx["rotation_known"] = "rotation" in status["status"]
-    # Prochains ezan (hors Güneş) pour le compte à rebours de l'en-tête, avec l'ezan prévu.
-    ctx["next_ezans"] = [
-        {"date": d["date"], "time": d["times"][p], "name": PRAYER_NAMES[p],
-         "file": (ctx["plan"].get(f"{d['date']}|{p}") or {}).get("name", "").removesuffix(".mp3")}
-        for d in ctx["week"] for p in ("fajr", "dhuhr", "asr", "maghrib", "isha") if d["times"].get(p)
-    ]
+    # Horloge, compte à rebours, Ramazan, Kandil, arc du soleil, Kıble : calculés par today.js.
+    ctx["today"] = today_data(device["city_id"], ctx["plan"], device["settings"])
+    ctx["specials_on"] = {k: bool((device["settings"] or {}).get(k, v)) for k, v in manifest.SPECIAL_DEFAULTS.items()}
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
@@ -195,6 +241,14 @@ def device_detail(device_id):
             "SELECT user_id FROM user_devices WHERE device_id = %s", (device_id,))}
         ctx["chosen"] = (device["settings"] or {}).get("playlists") or {}
     return render_template("device.html", **ctx)
+
+
+@bp.get("/devices/<int:device_id>/status")
+@login_required
+def device_status_fragment(device_id):
+    """Bloc « État » seul, rechargé toutes les 20 s par la page (sans recharger la page entière)."""
+    device = auth.device_or_403(device_id)
+    return render_template("_device_status.html", device=device, st=device_status(device))
 
 
 def ezan_list(files, playlists):
@@ -216,9 +270,9 @@ EZAN_CATEGORY = {"fajr": "sabah", "maghrib": "aksam", "dhuhr": "ezan", "asr": "e
 
 
 def predict_plan(week, now_local, schedule, playlists, files, rotation):
-    """Ezan qui sera joué à chaque créneau à venir, avec la même logique que l'agent du Pi :
+    """Ezan qui sera joué à chaque créneau à venir, avec la même logique que l'agent de la Raspi :
     1. ezan choisi pour le créneau, 2. sinon rotation.
-    Seule la rotation fait avancer l'index (comme sur le Pi). `rotation` = index courant remonté par le Pi."""
+    Seule la rotation fait avancer l'index (comme sur la Raspi). `rotation` = index courant remonté par la Raspi."""
     by_id = {f["id"]: f for f in files}
     idx = {cat: int((rotation or {}).get(cat, 0) or 0) for cat in ("sabah", "aksam", "ezan")}
     plan = {}
@@ -287,14 +341,14 @@ def device_schedule(device_id):
     )
     db.audit("schedule_set", device_id=device_id,
              details={"date": day.isoformat(), "prayer": prayer, "audio_id": audio["id"], "name": audio["name"]})
-    flash(f"{label} à {slot_time} : {audio['name']} sera joué. Le Pi le reçoit au prochain passage.")
+    flash(f"{label} à {slot_time} : {audio['name']} sera joué. La Raspi le reçoit au prochain passage.")
     return back
 
 
 @bp.get("/devices/<int:device_id>/logs")
 @admin_required
 def device_logs(device_id):
-    """Dernières lignes de log reçues du Pi (bouton « Rafraîchir » de la page appareil)."""
+    """Dernières lignes de log reçues de la Raspi (bouton « Rafraîchir » de la page appareil)."""
     auth.device_or_403(device_id)
     try:
         n = max(10, min(int(request.args.get("n", 200)), 1000))
@@ -332,7 +386,7 @@ def device_command(device_id):
     )
     db.audit(f"command:{ctype}", device_id=device_id, details={"command_id": str(cid), **payload})
     flash(f"« {COMMAND_LABELS[ctype]} »{' : ' + payload['name'] if payload.get('name') else ''} envoyé à {device['name']}. "
-          "Il sera exécuté au prochain passage du Pi.")
+          "Il sera exécuté au prochain passage de la Raspi.")
     anchor = request.form.get("anchor", "")
     return redirect(url_for("web.device_detail", device_id=device_id,
                             _anchor=anchor if re.fullmatch(r"[a-z0-9-]{1,40}", anchor) else None))
@@ -348,7 +402,7 @@ def cancel_command(device_id, cid):
     )
     if n:
         db.audit("command_cancelled", device_id=device_id, details={"command_id": str(cid)})
-    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="commandes"))
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-commandes"))
 
 
 # --------------------------------------------------------------------------- admin : appareils
@@ -385,18 +439,32 @@ def device_settings(device_id):
     name = request.form.get("name", "").strip() or device["name"]
     if name != device["name"] and db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
         flash("Un appareil porte déjà ce nom.", "error")
-        return redirect(url_for("web.device_detail", device_id=device_id))
-    # Les fichiers actifs se règlent dans « Liste des Ezan » : on garde playlists / disabled tels quels.
-    settings = dict(device["settings"] or {})
-    settings["alert10"] = bool(request.form.get("alert10"))
-    settings["alert45"] = bool(request.form.get("alert45"))
+        return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-params"))
+    # Nom et ville seulement : les MP3 actifs et les alertes se règlent dans la « Liste des Ezan ».
     city_id = request.form.get("city_id") or None
-    db.execute("UPDATE devices SET name = %s, city_id = %s, settings = %s WHERE id = %s",
-               (name, city_id, db.jsonb(settings), device_id))
-    db.audit("device_settings", device_id=device_id, details={
-        "name": name, "city_id": city_id, "alert10": settings["alert10"], "alert45": settings["alert45"]})
-    flash("Réglages enregistrés. Le Pi les appliquera au prochain passage.")
-    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="reglages"))
+    db.execute("UPDATE devices SET name = %s, city_id = %s WHERE id = %s", (name, city_id, device_id))
+    db.audit("device_settings", device_id=device_id, details={"name": name, "city_id": city_id})
+    flash("Paramètres enregistrés. La Raspi les appliquera au prochain passage.")
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-params"))
+
+
+@bp.post("/devices/<int:device_id>/alerts/<kind>")
+@login_required
+def device_alert_toggle(device_id, kind):
+    """Active / coupe une catégorie entière sur cette Raspi (interrupteur de la « Liste des Ezan ») :
+    alertes 10 / 45 min avant l'ezan, son d'iftar (Ramazan), salâ des soirs de Kandil."""
+    device = auth.device_or_403(device_id)
+    labels = {"alert10": "Alerte 10 min avant l'ezan", "alert45": "Alerte 45 min avant l'ezan",
+              "iftar": "Son d'iftar (Ramazan)", "sala": "Salâ des soirs de Kandil"}
+    if kind not in labels:
+        abort(404)
+    enabled = request.form.get("enabled") == "1"
+    settings = dict(device["settings"] or {})
+    settings[kind] = enabled
+    db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), device_id))
+    db.audit(f"{kind}_{'on' if enabled else 'off'}", device_id=device_id)
+    flash(f"{labels[kind]} : {'activé' if enabled else 'désactivé'}. La Raspi l'appliquera au prochain passage.")
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{kind}"))
 
 
 @bp.post("/devices/<int:device_id>/files/<int:audio_id>/toggle")
@@ -414,7 +482,7 @@ def device_file_toggle(device_id, audio_id):
     db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), device_id))
     db.audit("device_file_enabled" if enabled else "device_file_disabled", device_id=device_id,
              details={"audio_id": audio_id, "category": f["category"], "name": f["name"]})
-    flash(f"{f['name']} {'activé' if enabled else 'désactivé'} : le Pi l'appliquera au prochain passage.")
+    flash(f"{f['name']} {'activé' if enabled else 'désactivé'} : la Raspi l'appliquera au prochain passage.")
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{f['category']}"))
 
 
@@ -428,7 +496,7 @@ def device_users(device_id):
         db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (uid, device_id))
     db.audit("device_users", device_id=device_id, details={"user_ids": ids})
     flash("Accès mis à jour.")
-    return redirect(url_for("web.device_detail", device_id=device_id))
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-acces"))
 
 
 @bp.post("/admin/devices/<int:device_id>/token")
@@ -448,8 +516,8 @@ def device_revoke(device_id):
     auth.device_or_403(device_id)
     db.execute("UPDATE devices SET revoked = TRUE WHERE id = %s", (device_id,))
     db.audit("device_revoked", device_id=device_id)
-    flash("Jeton révoqué : ce Pi ne peut plus se synchroniser. Régénère un jeton pour le réactiver.")
-    return redirect(url_for("web.device_detail", device_id=device_id))
+    flash("Jeton révoqué : cette Raspi ne peut plus se synchroniser. Régénère un jeton pour le réactiver.")
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-jeton"))
 
 
 @bp.post("/admin/devices/<int:device_id>/delete")
@@ -458,7 +526,7 @@ def device_delete(device_id):
     device = auth.device_or_403(device_id)
     if request.form.get("confirm_name") != device["name"]:
         flash("Tape le nom exact de l'appareil pour confirmer la suppression.", "error")
-        return redirect(url_for("web.device_detail", device_id=device_id))
+        return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-jeton"))
     db.audit("device_deleted", details={"device_id": device_id, "name": device["name"]})
     db.execute("DELETE FROM devices WHERE id = %s", (device_id,))
     flash(f"Appareil {device['name']} supprimé.")
@@ -694,7 +762,7 @@ def audio_delete(audio_id):
         blob.delete([f["url"]])
     except Exception:  # noqa: BLE001
         flash("Supprimé de la bibliothèque, mais la suppression du fichier dans Blob a échoué.", "error")
-    flash(f"{f['name']} supprimé : les Pis l'effaceront au prochain passage.")
+    flash(f"{f['name']} supprimé : les Raspis l'effaceront au prochain passage.")
     return redirect(url_for("web.audio"))
 
 
@@ -715,7 +783,17 @@ def cities():
                   (SELECT count(*) FROM devices d WHERE d.city_id = c.id) AS devices
            FROM cities c ORDER BY name""")
     weeks = {c["id"]: week_times(c["id"]) for c in rows}
-    return render_template("cities.html", cities=rows, weeks=weeks)
+    # Champs optionnels réellement reçus de Diyanet (dernière récupération) : pour vérifier qu'ils sont remplis.
+    fields = {}
+    for c in rows:
+        entries = (c["last_raw"] or {}).get("data") if isinstance(c["last_raw"], dict) else None
+        parsed = diyanet.parse_weekly(entries) if entries else {}
+        first = next(iter(parsed.values()), {})
+        fields[c["id"]] = None if not entries else [
+            (label, first.get(key), sum(1 for t in parsed.values() if t.get(key)), len(parsed))
+            for key, label in (("qibla", "Kıble"), ("hijri", "Date hégirienne"), ("hijri_short", "Hégirien (court)"))
+        ]
+    return render_template("cities.html", cities=rows, weeks=weeks, fields=fields)
 
 
 @bp.post("/admin/cities/new")
@@ -760,7 +838,7 @@ def cities_refresh():
     return redirect(url_for("web.cities"))
 
 
-# --------------------------------------------------------------------------- admin : agent Pi
+# --------------------------------------------------------------------------- admin : agent Raspi
 
 @bp.get("/admin/agent")
 @admin_required
@@ -788,7 +866,7 @@ def agent_publish_github():
         return redirect(url_for("web.agent"))
     _set_agent_release(latest["version"], latest["url"], latest["sha256"],
                        extra={"source": "github", "commit": latest["commit"], "message": latest["commit_message"]})
-    flash(f"Agent {latest['version']} (commit {latest['commit'][:7]}) publié : les Pis se mettront à jour au prochain passage.")
+    flash(f"Agent {latest['version']} (commit {latest['commit'][:7]}) publié : les Raspis se mettront à jour au prochain passage.")
     return redirect(url_for("web.agent"))
 
 
@@ -836,7 +914,7 @@ def agent_upload_local():
 def agent_clear():
     db.execute("DELETE FROM agent_release WHERE id = 1")
     db.audit("agent_release_cleared")
-    flash("Plus aucune mise à jour d'agent n'est proposée aux Pis.")
+    flash("Plus aucune mise à jour d'agent n'est proposée aux Raspis.")
     return redirect(url_for("web.agent"))
 
 

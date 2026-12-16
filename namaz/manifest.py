@@ -1,13 +1,14 @@
-"""Construction du manifeste d'un appareil : l'état voulu, que le Pi compare au sien."""
+"""Construction du manifeste d'un appareil : l'état voulu, que la Raspi compare au sien."""
 import hashlib
 import json
 import os
 
-from . import db
+from . import db, hijri
 
-CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45")
+CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45", "iftar", "sala")
 # Nom court affiché (orthographe turque).
-CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "bird": "Bird", "alert10": "Alert10", "alert45": "Alert45"}
+CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "bird": "Bird", "alert10": "Alert10",
+                  "alert45": "Alert45", "iftar": "İftar", "sala": "Salâ"}
 CATEGORY_LABELS = {
     "sabah": "Ezan du matin (imsak)",
     "aksam": "Ezan du soir (akşam)",
@@ -15,7 +16,28 @@ CATEGORY_LABELS = {
     "bird": "Lever du soleil (oiseaux)",
     "alert10": "Alerte 10 min avant",
     "alert45": "Alerte 45 min avant",
+    "iftar": "Son d'iftar (davul, top) — Ramazan",
+    "sala": "Salâ de Kandil",
 }
+# Catégories jouées seulement certains jours, et désactivées par défaut sur chaque Raspi.
+SPECIAL_DEFAULTS = {"iftar": False, "sala": False}
+
+
+def specials_for(days_times, settings):
+    """Sons spéciaux à jouer juste avant un ezan, calculés avec les dates hégiriennes de Diyanet :
+    son d'iftar avant l'Akşam pendant le Ramazan, salâ avant le Yatsı les soirs de Kandil."""
+    settings = settings or {}
+    infos = [hijri.day_info(d, t) for d, t in days_times]
+    events = hijri.events_for(infos)
+    out = []
+    for d, _ in days_times:
+        ev = events.get(d)
+        if settings.get("iftar", SPECIAL_DEFAULTS["iftar"]) and hijri.is_ramazan(ev):
+            out.append({"date": d.isoformat(), "prayer": "maghrib", "category": "iftar"})
+        if settings.get("sala", SPECIAL_DEFAULTS["sala"]) and hijri.is_kandil_eve(ev):
+            name = next(e["name"] for e in ev if e["type"] == "kandil")
+            out.append({"date": d.isoformat(), "prayer": "isha", "category": "sala", "name": name})
+    return out
 MANIFEST_SCHEMA = 1
 SCHEDULABLE = ("fajr", "dhuhr", "asr", "maghrib", "isha")
 
@@ -102,7 +124,7 @@ def build(device):
     commands = pending_commands(device["id"])
     slots = scheduled_slots(device["id"])
     needed = {fid for ids in playlists.values() for fid in ids}
-    needed.update(s["audio_id"] for s in slots)  # téléchargés à l'avance par le Pi
+    needed.update(s["audio_id"] for s in slots)  # téléchargés à l'avance par la Raspi
     for c in commands:
         fid = (c["payload"] or {}).get("audio_id")
         if fid in by_id:
@@ -118,6 +140,9 @@ def build(device):
             (device["city_id"],),
         )
         times = [{"date": r["day"].isoformat(), **r["times"]} for r in rows]
+        days_times = [(r["day"], r["times"]) for r in rows]
+    else:
+        days_times = []
 
     agent = db.query("SELECT version, url, sha256 FROM agent_release WHERE id = 1", one=True)
     settings = device["settings"] or {}
@@ -131,6 +156,7 @@ def build(device):
             "alert10": bool(settings.get("alert10", True)),
             "alert45": bool(settings.get("alert45", True)),
         },
+        "specials": specials_for(days_times, settings),
         "files": [_file_entry(by_id[fid]) for fid in sorted(needed)],
         "playlists": playlists,
         "scheduled": [{"date": s["day"].isoformat(), "prayer": s["prayer"], "audio_id": s["audio_id"], "name": s["name"]}

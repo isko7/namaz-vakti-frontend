@@ -1,4 +1,4 @@
-"""Récupère le script de l'agent Pi depuis le dépôt GitHub public (namaz-vakti)."""
+"""Récupère le script de l'agent Raspi depuis le dépôt GitHub public (namaz-vakti)."""
 import hashlib
 import os
 import re
@@ -26,7 +26,7 @@ def latest_agent():
     """Dernier commit de la branche + script de l'agent à ce commit.
 
     L'URL renvoyée est épinglée sur le commit : un push ultérieur sur la branche ne change
-    pas ce que les Pis téléchargent tant qu'on n'a pas republié."""
+    pas ce que les Raspis téléchargent tant qu'on n'a pas republié."""
     try:
         r = requests.get(f"https://api.github.com/repos/{REPO}/commits/{BRANCH}", headers=_headers(), timeout=10)
         r.raise_for_status()
