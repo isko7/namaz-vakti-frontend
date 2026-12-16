@@ -12,43 +12,58 @@
   </div>
 </div>
 
-<div class="grid">
-  <section class="card">
-    <h2>État</h2>
-    <dl>
-      <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
-      <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
-      <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
-      <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
-      <dt>Horaires du jour</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
-      <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
-      <dt>Température</dt><dd>{{ (s.cpu_temp ~ ' °C') if s.cpu_temp else '—' }}</dd>
-      <dt>Uptime</dt><dd>{{ ((s.uptime // 3600) ~ ' h') if s.uptime else '—' }}</dd>
-      <dt>Agent</dt><dd>{{ st.report.agent_version or '—' }}</dd>
-      <dt>Adresse IP</dt><dd>{{ st.report.ip or '—' }}</dd>
-    </dl>
-    {% if s.errors %}<h3>Erreurs récentes</h3><ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-  </section>
+{% if city %}
+<section class="card">
+  <h2>Horaires — {{ city.name }} <span class="muted">· 7 prochains jours</span></h2>
+  {{ week_table(week) }}
+  <p class="muted">Horaires envoyés au Pi avec son manifeste.</p>
+</section>
+{% endif %}
 
-  <section class="card">
-    <h2>Actions</h2>
-    <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <select name="audio_id" required>
-        {% for f in files %}<option value="{{ f.id }}">{{ f.category }} / {{ f.name }}</option>{% endfor %}
-      </select>
-      <button name="type" value="play_next">Forcer au prochain ezan</button>
-      <button name="type" value="play_now" class="secondary">Jouer maintenant</button>
-    </form>
-    <p class="muted">Si le fichier n'est pas encore sur le Pi au moment de l'ezan, le MP3 prévu est joué à la place.</p>
-    <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row"
-          onsubmit="return confirm('Confirmer ?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button name="type" value="restart" class="secondary">Redémarrer le script</button>
-      <button name="type" value="reboot" class="danger">Redémarrer le Pi</button>
-    </form>
+<section class="card">
+  <h2>État</h2>
+  <dl>
+    <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
+    <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
+    <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</dd>
+    <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
+    <dt>Horaires du jour (Pi)</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
+    <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
+    <dt>Température</dt><dd>{{ (s.cpu_temp ~ ' °C') if s.cpu_temp else '—' }}</dd>
+    <dt>Uptime</dt><dd>{{ ((s.uptime // 3600) ~ ' h') if s.uptime else '—' }}</dd>
+    <dt>Agent</dt><dd>{{ st.report.agent_version or '—' }}</dd>
+    <dt>Adresse IP</dt><dd>{{ st.report.ip or '—' }}</dd>
+  </dl>
+  {% if s.errors %}<h3>Erreurs récentes</h3><ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+</section>
 
-    <h3>Commandes</h3>
+<section class="card">
+  <h2>Actions</h2>
+  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="audio_id" required>
+      {% for cat, label in labels.items() %}{% set cat_files = files | selectattr('category', 'equalto', cat) | list %}
+        {% if cat_files %}<optgroup label="{{ label }}">
+          {% for f in cat_files %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+        </optgroup>{% endif %}
+      {% endfor %}
+    </select>
+    <button name="type" value="play_next">Forcer au prochain ezan</button>
+    <button name="type" value="play_now" class="secondary">Jouer maintenant</button>
+  </form>
+  <p class="muted">Si le fichier n'est pas encore sur le Pi au moment de l'ezan, le MP3 prévu est joué à la place.</p>
+  <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row"
+        onsubmit="return confirm('Confirmer ?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button name="type" value="restart" class="secondary">Redémarrer le script</button>
+    <button name="type" value="reboot" class="danger">Redémarrer le Pi</button>
+  </form>
+
+  <details class="fold" {% if pending_count %}open{% endif %}>
+    <summary>Historique des commandes
+      <span class="muted">({{ commands | length }}{% if commands | length == 20 %} dernières{% endif %})</span>
+      {% if pending_count %}<span class="badge warn">{{ pending_count }} en attente</span>{% endif %}</summary>
+    <div class="table-wrap">
     <table class="compact">
       <thead><tr><th>Quand</th><th>Commande</th><th>Par</th><th>État</th><th></th></tr></thead>
       <tbody>
@@ -67,28 +82,42 @@
       {% else %}<tr><td colspan="5" class="muted">Aucune commande.</td></tr>{% endfor %}
       </tbody>
     </table>
-  </section>
-</div>
-
-{% if city %}
-<section class="card">
-  <h2>Horaires — {{ city.name }} <span class="muted">· 7 prochains jours</span></h2>
-  {{ week_table(week) }}
-  <p class="muted">Horaires envoyés au Pi avec son manifeste.</p>
+    </div>
+  </details>
 </section>
-{% endif %}
 
+{% set by_id = {} %}{% for f in files %}{% set _ = by_id.update({f.id: f}) %}{% endfor %}
+{% set all_ids = playlists.values() | sum(start=[]) %}
+{% set missing = all_ids | reject('in', present) | list %}
 <section class="card">
-  <h2>Fichiers du Pi</h2>
-  <table class="compact">
-    <thead><tr><th>Catégorie</th><th>Fichier</th><th>Sur le Pi</th></tr></thead>
-    <tbody>
-    {% for cat, ids in playlists.items() %}{% for f in files if f.id in ids %}
-      <tr><td>{{ cat }}</td><td>{{ f.name }}</td>
-        <td>{% if f.id in present %}<span class="badge ok">disponible</span>{% else %}<span class="badge warn">en attente</span>{% endif %}</td></tr>
-    {% endfor %}{% endfor %}
-    </tbody>
-  </table>
+  <details class="fold">
+    <summary><h2 class="inline-h">Fichiers du Pi</h2>
+      <span class="muted">{{ all_ids | length }} fichier{{ 's' if all_ids | length != 1 }}</span>
+      {% if missing %}<span class="badge warn">{{ missing | length }} en attente</span>{% elif all_ids %}<span class="badge ok">tout est sur le Pi</span>{% endif %}</summary>
+    <div class="cat-list">
+    {% for cat, ids in playlists.items() %}
+      {% set cat_missing = ids | reject('in', present) | list %}
+      <details class="cat" {% if cat_missing %}open{% endif %}>
+        <summary>
+          <strong>{{ labels[cat] }}</strong> <span class="muted">· {{ cat }}</span>
+          <span class="cat-count">{{ ids | length }}</span>
+          {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
+          {% elif ids %}<span class="badge ok">ok</span>{% else %}<span class="badge">vide</span>{% endif %}
+        </summary>
+        {% if ids %}
+        <ol class="file-list">
+          {% for fid in ids %}{% set f = by_id[fid] %}
+          <li><span class="fname">{{ f.name }}</span>
+            <span class="muted">{{ f.size | filesize }}</span>
+            {% if fid in present %}<span class="badge ok">disponible</span>{% else %}<span class="badge warn">en attente</span>{% endif %}</li>
+          {% endfor %}
+        </ol>
+        <p class="muted">{% if cat in ('sabah', 'aksam', 'ezan') %}Joués à tour de rôle dans cet ordre.{% else %}Tirés au hasard.{% endif %}</p>
+        {% else %}<p class="muted">Aucun fichier : le Pi garde ce qu'il a déjà dans ce dossier.</p>{% endif %}
+      </details>
+    {% endfor %}
+    </div>
+  </details>
 </section>
 
 {% if is_admin() %}

@@ -73,3 +73,17 @@
   update();
   setInterval(update, 30000);
 })();
+
+// ---------------------------------------------------------------- afficher / masquer le mot de passe
+document.querySelectorAll(".pw-toggle").forEach((btn) => {
+  const input = btn.parentElement.querySelector("input");
+  btn.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", String(show));
+    const label = show ? "Masquer le mot de passe" : "Afficher le mot de passe";
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    input.focus({ preventScroll: true });
+  });
+});

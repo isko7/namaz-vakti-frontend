@@ -160,6 +160,8 @@ def device_detail(device_id):
     city = db.query("SELECT id, name FROM cities WHERE id = %s", (device["city_id"],), one=True) if device["city_id"] else None
     ctx = dict(device=device, st=status, files=files, present=present, playlists=playlists,
                commands=commands, command_labels=COMMAND_LABELS, city=city,
+               labels=manifest.CATEGORY_LABELS,
+               pending_count=sum(1 for c in commands if c["status"] == "pending"),
                week=week_times(device["city_id"]))
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
