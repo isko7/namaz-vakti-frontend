@@ -87,3 +87,85 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     input.focus({ preventScroll: true });
   });
 });
+
+// ---------------------------------------------------------------- lecteur MP3 (un seul pour toute la page)
+(() => {
+  const bar = document.getElementById("player");
+  if (!bar) return;
+  const audio = document.getElementById("player-audio");
+  const title = document.getElementById("player-title");
+  const toggle = document.getElementById("player-toggle");
+  const seek = document.getElementById("player-seek");
+  const cur = document.getElementById("player-cur");
+  const dur = document.getElementById("player-dur");
+  const vol = document.getElementById("player-vol");
+  let seeking = false;
+  const fmt = (t) => (Number.isFinite(t) ? `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}` : "0:00");
+
+  const sync = () => {
+    const playing = !audio.paused && !audio.ended;
+    toggle.classList.toggle("playing", playing);
+    document.querySelectorAll(".play-btn:not(#player-toggle)").forEach((b) => {
+      b.classList.toggle("playing", playing && b.dataset.src && b.dataset.src === audio.dataset.src);
+    });
+  };
+
+  const play = (src, name) => {
+    if (!src) return;
+    if (audio.dataset.src === src) {
+      audio.paused ? audio.play() : audio.pause();
+      return;
+    }
+    audio.dataset.src = src;
+    audio.src = src;
+    title.textContent = name || src.split("/").pop();
+    bar.hidden = false;
+    document.body.classList.add("has-player");
+    audio.play().catch((e) => { title.textContent = `Lecture impossible : ${e.message}`; });
+  };
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest(".play-btn");
+    if (!btn || btn === toggle) return;
+    e.preventDefault();
+    if (btn.classList.contains("from-select")) {
+      const opt = btn.closest("form").querySelector("select[name=audio_id]").selectedOptions[0];
+      if (opt) { btn.dataset.src = opt.dataset.url; btn.dataset.title = opt.textContent; }
+    }
+    play(btn.dataset.src, btn.dataset.title);
+  });
+  document.querySelectorAll("select[name=audio_id]").forEach((sel) => sel.addEventListener("change", () => {
+    const btn = sel.closest("form").querySelector(".play-btn.from-select");
+    if (btn) { btn.dataset.src = sel.selectedOptions[0]?.dataset.url || ""; sync(); }
+  }));
+
+  toggle.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
+  document.getElementById("player-close").addEventListener("click", () => {
+    audio.pause();
+    audio.removeAttribute("src");
+    delete audio.dataset.src;
+    bar.hidden = true;
+    document.body.classList.remove("has-player");
+    sync();
+  });
+  ["play", "pause", "ended"].forEach((ev) => audio.addEventListener(ev, sync));
+  audio.addEventListener("loadedmetadata", () => { dur.textContent = fmt(audio.duration); });
+  audio.addEventListener("timeupdate", () => {
+    cur.textContent = fmt(audio.currentTime);
+    if (!seeking && audio.duration) seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
+  });
+  audio.addEventListener("error", () => { title.textContent = "Fichier illisible ou introuvable"; sync(); });
+  seek.addEventListener("input", () => { seeking = true; if (audio.duration) cur.textContent = fmt((seek.value / 1000) * audio.duration); });
+  seek.addEventListener("change", () => { if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration; seeking = false; });
+  try { vol.value = localStorage.getItem("playerVolume") ?? 100; } catch (e) { /* ignore */ }
+  audio.volume = vol.value / 100;
+  vol.addEventListener("input", () => {
+    audio.volume = vol.value / 100;
+    try { localStorage.setItem("playerVolume", vol.value); } catch (e) { /* ignore */ }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (bar.hidden || e.code !== "Space" || ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(document.activeElement?.tagName)) return;
+    e.preventDefault();
+    audio.paused ? audio.play() : audio.pause();
+  });
+})();

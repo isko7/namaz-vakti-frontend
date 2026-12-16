@@ -49,6 +49,20 @@
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+<div id="player" class="player" hidden>
+  <button type="button" id="player-toggle" class="play-btn big" aria-label="Lecture / pause"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  <div class="player-main">
+    <div class="player-title" id="player-title"></div>
+    <div class="player-bar">
+      <span id="player-cur" class="player-time">0:00</span>
+      <input type="range" id="player-seek" min="0" max="1000" value="0" aria-label="Position">
+      <span id="player-dur" class="player-time">0:00</span>
+    </div>
+  </div>
+  <input type="range" id="player-vol" class="player-vol" min="0" max="100" value="100" aria-label="Volume" title="Volume">
+  <button type="button" id="player-close" class="player-close" aria-label="Fermer le lecteur" title="Fermer">✕</button>
+  <audio id="player-audio" preload="none"></audio>
+</div>
 {% block scripts %}{% endblock %}
 </body>
 </html>
