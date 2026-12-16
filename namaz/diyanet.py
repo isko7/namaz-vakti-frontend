@@ -122,6 +122,16 @@ def refresh_all(city_ids=None):
         )
         db.commit()
         report[city["name"]] = status
+    # Coordonnées manquantes (Kıble) : géolocalisation automatique, sans bloquer les horaires.
+    for city in cities:
+        if city.get("lat") is None:
+            try:
+                from . import geo
+                lat, lon, label = geo.geocode(city["name"])
+                db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city["id"]))
+                db.commit()
+            except Exception:  # noqa: BLE001 - best effort, l'admin peut saisir les coordonnées à la main
+                pass
     # On garde un mois d'historique, pas plus.
     db.execute("DELETE FROM prayer_times WHERE day < current_date - 30")
     return report

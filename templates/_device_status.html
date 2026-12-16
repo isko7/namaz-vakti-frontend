@@ -17,8 +17,8 @@
   </div>
   <div class="stat">
     <div class="stat-label">Prochain événement</div>
-    <div class="stat-value">{% if s.next_event %}{{ s.next_event.event | event }} à {{ s.next_event.at | local('%H:%M') }}{% else %}—{% endif %}</div>
-    <div class="stat-sub ellipsis">{% if s.next_event and s.next_event.file %}♪ {{ s.next_event.file }}{% endif %}</div>
+    <div class="stat-value">{{ s.next_event.at | local('%H:%M') if s.next_event else '—' }}</div>
+    <div class="stat-sub ellipsis" {% if s.next_event and s.next_event.file %}title="♪ {{ s.next_event.file }}"{% endif %}>{% if s.next_event %}{{ s.next_event.event | event }}{% if s.next_event.file %} · ♪ {{ s.next_event.file }}{% endif %}{% endif %}</div>
   </div>
   <div class="stat">
     <div class="stat-label">Température</div>

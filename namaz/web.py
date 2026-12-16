@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, github, hijri, manifest
+from . import auth, blob, db, diyanet, geo, github, hijri, manifest
 from .api import hash_token
 from .auth import admin_required, login_required
 
@@ -139,7 +139,9 @@ def today_data(city_id, plan, settings):
                       for p in ("fajr", "dhuhr", "asr", "maghrib", "isha")},
         })
     settings = settings or {}
-    return {"tz": str(DISPLAY_TZ), "days": days,
+    city = db.query("SELECT name, lat, lon, geo_label FROM cities WHERE id = %s", (city_id,), one=True)
+    geo_info = {"lat": city["lat"], "lon": city["lon"], "label": city["geo_label"]} if city and city["lat"] is not None else None
+    return {"tz": str(DISPLAY_TZ), "days": days, "geo": geo_info,
             "specials": {k: bool(settings.get(k, v)) for k, v in manifest.SPECIAL_DEFAULTS.items()}}
 
 
@@ -793,7 +795,8 @@ def cities():
             (label, first.get(key), sum(1 for t in parsed.values() if t.get(key)), len(parsed))
             for key, label in (("qibla", "Kıble"), ("hijri", "Date hégirienne"), ("hijri_short", "Hégirien (court)"))
         ]
-    return render_template("cities.html", cities=rows, weeks=weeks, fields=fields)
+    bearings = {c["id"]: geo.qibla_bearing(c["lat"], c["lon"]) for c in rows if c["lat"] is not None}
+    return render_template("cities.html", cities=rows, weeks=weeks, fields=fields, bearings=bearings)
 
 
 @bp.post("/admin/cities/new")
@@ -809,10 +812,47 @@ def city_new():
     elif db.query("SELECT 1 FROM cities WHERE name = %s", (name,), one=True):
         flash("Cette ville existe déjà.", "error")
     else:
-        db.execute("INSERT INTO cities (name, diyanet_id) VALUES (%s, %s)", (name, diyanet_id))
+        row = db.query("INSERT INTO cities (name, diyanet_id) VALUES (%s, %s) RETURNING id", (name, diyanet_id), one=True)
         db.audit("city_added", details={"name": name, "diyanet_id": diyanet_id})
-        flash(f"{cap(name)} ajoutée. Clique sur « Mettre à jour » pour récupérer ses horaires.")
+        try:
+            lat, lon, label = geo.geocode(name)
+            db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, row["id"]))
+            where = f" Localisée : {label}."
+        except geo.GeoError:
+            where = " Coordonnées introuvables : saisis-les sur la ville pour la Kıble."
+        flash(f"{cap(name)} ajoutée.{where} Clique sur « Mettre à jour » pour récupérer ses horaires.")
     return redirect(url_for("web.cities"))
+
+
+@bp.post("/admin/cities/<int:city_id>/coords")
+@admin_required
+def city_coords(city_id):
+    """Coordonnées d'une ville : saisies à la main, ou retrouvées automatiquement (« Localiser »)."""
+    city = db.query("SELECT * FROM cities WHERE id = %s", (city_id,), one=True)
+    if city is None:
+        abort(404)
+    back = redirect(url_for("web.cities", _anchor=f"city-{city_id}"))
+    if request.form.get("action") == "auto":
+        try:
+            lat, lon, label = geo.geocode(request.form.get("query") or city["name"])
+        except geo.GeoError as e:
+            flash(f"{cap(city['name'])} : {e}", "error")
+            return back
+    else:
+        try:
+            lat = float(request.form.get("lat", "").replace(",", "."))
+            lon = float(request.form.get("lon", "").replace(",", "."))
+        except ValueError:
+            flash("Latitude et longitude invalides (ex. 48.0703 et 1.3378).", "error")
+            return back
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            flash("Latitude entre -90 et 90, longitude entre -180 et 180.", "error")
+            return back
+        label = "saisie manuelle"
+    db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city_id))
+    db.audit("city_coords", details={"city_id": city_id, "lat": lat, "lon": lon, "label": label})
+    flash(f"{cap(city['name'])} : coordonnées enregistrées ({lat:.4f}, {lon:.4f}) — {label}.")
+    return back
 
 
 @bp.post("/admin/cities/<int:city_id>/delete")

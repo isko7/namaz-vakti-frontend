@@ -124,3 +124,8 @@ UPDATE commands SET status = 'cancelled', result = 'fonction supprimée' WHERE t
 ALTER TABLE audio_files DROP CONSTRAINT IF EXISTS audio_files_category_check;
 ALTER TABLE audio_files ADD CONSTRAINT audio_files_category_check
     CHECK (category IN ('sabah', 'aksam', 'ezan', 'bird', 'alert10', 'alert45', 'iftar', 'sala'));
+
+-- v7 : coordonnées des villes (calcul de la Kıble : direction, heure du jour, prochaine date).
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS lon DOUBLE PRECISION;
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS geo_label TEXT;
