@@ -149,11 +149,17 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     sync();
   });
   ["play", "pause", "ended"].forEach((ev) => audio.addEventListener(ev, sync));
-  audio.addEventListener("loadedmetadata", () => { dur.textContent = fmt(audio.duration); });
-  audio.addEventListener("timeupdate", () => {
+  // Durée : peut être estimée puis corrigée pendant la lecture (MP3 à débit variable).
+  ["loadedmetadata", "durationchange"].forEach((ev) => audio.addEventListener(ev, () => { dur.textContent = fmt(audio.duration); }));
+  // Barre de progression mise à jour à chaque image pendant la lecture (et pas seulement ~4 fois/s).
+  let raf = 0;
+  const progress = () => {
     cur.textContent = fmt(audio.currentTime);
     if (!seeking && audio.duration) seek.value = Math.round((audio.currentTime / audio.duration) * 1000);
-  });
+  };
+  const follow = () => { progress(); if (!audio.paused) raf = requestAnimationFrame(follow); };
+  audio.addEventListener("play", () => { cancelAnimationFrame(raf); follow(); });
+  ["pause", "ended", "seeked", "timeupdate"].forEach((ev) => audio.addEventListener(ev, progress));
   audio.addEventListener("error", () => { title.textContent = "Fichier illisible ou introuvable"; sync(); });
   seek.addEventListener("input", () => { seeking = true; if (audio.duration) cur.textContent = fmt((seek.value / 1000) * audio.duration); });
   seek.addEventListener("change", () => { if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration; seeking = false; });

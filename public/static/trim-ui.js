@@ -62,7 +62,18 @@ if (root) {
     g.globalAlpha = 1;
     g.fillStyle = css.getPropertyValue("--bad");
     g.fillRect(x(cut) - devicePixelRatio, 0, 2 * devicePixelRatio, h);   // point de coupe
-    info.textContent = `Silence détecté : ${fmt(silence)} — le fichier commencera à ${fmt(cut)}`;
+    // Tête de lecture : suit le son pendant l'écoute.
+    if (!player.paused && player.currentTime <= VIEW) {
+      g.fillStyle = css.getPropertyValue("--text");
+      g.fillRect(x(player.currentTime) - devicePixelRatio / 2, 0, devicePixelRatio * 1.5, h);
+      g.beginPath();
+      g.moveTo(x(player.currentTime) - 5 * devicePixelRatio, 0);
+      g.lineTo(x(player.currentTime) + 5 * devicePixelRatio, 0);
+      g.lineTo(x(player.currentTime), 7 * devicePixelRatio);
+      g.fill();
+    }
+    info.textContent = `Silence détecté : ${fmt(silence)} — le fichier commencera à ${fmt(cut)}`
+      + (!player.paused ? ` · lecture : ${fmt(player.currentTime)}` : "");
     apply.disabled = cut < 0.05;
   }
 
@@ -102,8 +113,12 @@ if (root) {
     player.currentTime = current.cut;
     player.play();
   });
-  player.addEventListener("play", () => { preview.textContent = "⏸ Pause"; });
-  player.addEventListener("pause", () => { preview.textContent = "▶ Écouter à partir du point de coupe"; });
+  // Redessine à chaque image pendant la lecture : la tête de lecture avance en même temps que le son.
+  let raf = 0;
+  const follow = () => { draw(); if (!player.paused) raf = requestAnimationFrame(follow); };
+  player.addEventListener("play", () => { preview.textContent = "⏸ Pause"; cancelAnimationFrame(raf); follow(); });
+  player.addEventListener("pause", () => { preview.textContent = "▶ Écouter à partir du point de coupe"; cancelAnimationFrame(raf); draw(); });
+  player.addEventListener("seeked", draw);
   dlg.addEventListener("close", () => player.pause());
   dlg.querySelector(".trim-cancel").addEventListener("click", () => dlg.close());
 
