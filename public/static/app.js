@@ -201,3 +201,38 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   document.querySelectorAll("#nav-panel a").forEach((a) => a.addEventListener("click", () => set(false)));
   window.matchMedia("(min-width: 861px)").addEventListener("change", (m) => { if (m.matches) set(false); });
 })();
+
+// ---------------------------------------------------------------- choisir l'ezan d'un créneau (page appareil)
+(() => {
+  const dlg = document.getElementById("slot-dialog");
+  if (!dlg) return;
+  const form = dlg.querySelector("form");
+  const sel = form.querySelector("select[name=audio_id]");
+  const clear = document.getElementById("slot-clear");
+  const CAT = { fajr: "sabah", maghrib: "aksam", dhuhr: "ezan", asr: "ezan", isha: "ezan" };
+  const syncPreview = () => {
+    const b = form.querySelector(".play-btn.from-select");
+    const o = sel.selectedOptions[0];
+    if (b && o) { b.dataset.src = o.dataset.url; b.dataset.title = o.textContent; }
+  };
+  document.querySelectorAll(".slot-btn").forEach((btn) => btn.addEventListener("click", () => {
+    form.date.value = btn.dataset.date;
+    form.prayer.value = btn.dataset.prayer;
+    document.getElementById("slot-title").textContent = btn.dataset.label;
+    const current = btn.dataset.audio;
+    document.getElementById("slot-sub").textContent = current
+      ? "Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation."
+      : "Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.";
+    const opts = [...sel.options];
+    const pick = current ? opts.find((o) => o.value === current) : opts.find((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
+    if (pick) sel.value = pick.value;
+    clear.hidden = !current;
+    syncPreview();
+    dlg.showModal();
+  }));
+  sel.addEventListener("change", syncPreview);
+  clear.addEventListener("click", () => { sel.required = false; sel.disabled = true; });  // audio_id absent = retirer
+  document.getElementById("slot-cancel").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });       // clic sur le fond
+  dlg.addEventListener("close", () => { sel.disabled = false; sel.required = true; });
+})();

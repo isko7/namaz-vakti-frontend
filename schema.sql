@@ -105,3 +105,14 @@ ALTER TABLE devices ADD COLUMN IF NOT EXISTS log_lines JSONB NOT NULL DEFAULT '[
 -- v3 : dernière réponse brute de Diyanet par ville (affichée repliée dans la page Villes).
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS last_raw JSONB;
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS last_raw_at TIMESTAMPTZ;
+
+-- v4 : ezan choisi pour un créneau précis (jour + prière) d'un appareil.
+CREATE TABLE IF NOT EXISTS device_schedule (
+    device_id   INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
+    day         DATE NOT NULL,
+    prayer      TEXT NOT NULL CHECK (prayer IN ('fajr', 'dhuhr', 'asr', 'maghrib', 'isha')),
+    audio_id    INTEGER NOT NULL REFERENCES audio_files(id) ON DELETE CASCADE,
+    created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (device_id, day, prayer)
+);

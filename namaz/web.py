@@ -176,6 +176,8 @@ def device_detail(device_id):
                labels=manifest.CATEGORY_LABELS,
                pending_count=sum(1 for c in commands if c["status"] == "pending"),
                ezan_list=ezan_list(files, playlists),
+               schedule={f"{r['day'].isoformat()}|{r['prayer']}": r for r in manifest.scheduled_slots(device["id"], 0)},
+               now_local=datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"),
                forced_pending=next((c["payload"].get("audio_id") for c in commands
                                     if c["type"] == "play_next" and c["status"] == "pending"), None),
                week=week_times(device["city_id"]))
@@ -200,6 +202,57 @@ def ezan_list(files, playlists):
         out.append({"cat": cat, "label": manifest.CATEGORY_LABELS[cat], "rows": rows, "active": active,
                     "rotation": cat in ("sabah", "aksam", "ezan")})
     return out
+
+
+PRAYER_NAMES = {"fajr": "İmsak", "dhuhr": "Öğle", "asr": "İkindi", "maghrib": "Akşam", "isha": "Yatsı"}
+
+
+@bp.post("/devices/<int:device_id>/schedule")
+@login_required
+def device_schedule(device_id):
+    """Choisit (ou retire) l'ezan joué à un créneau précis : un jour + une prière."""
+    device = auth.device_or_403(device_id)
+    back = redirect(url_for("web.device_detail", device_id=device_id, _anchor="horaires"))
+    prayer = request.form.get("prayer", "")
+    try:
+        day = datetime.strptime(request.form.get("date", ""), "%Y-%m-%d").date()
+    except ValueError:
+        abort(400)
+    if prayer not in manifest.SCHEDULABLE:
+        abort(400)
+    label = f"{WEEKDAYS[day.weekday()]} {day:%d/%m} · {PRAYER_NAMES[prayer]}"
+    audio_id = request.form.get("audio_id", "")
+    if not audio_id:
+        n = db.execute("DELETE FROM device_schedule WHERE device_id = %s AND day = %s AND prayer = %s",
+                       (device_id, day, prayer))
+        if n:
+            db.audit("schedule_removed", device_id=device_id, details={"date": day.isoformat(), "prayer": prayer})
+            flash(f"{label} : retour à l'ezan prévu (rotation).")
+        return back
+    audio = db.query("SELECT id, name FROM audio_files WHERE id = %s AND NOT deleted", (int(audio_id),), one=True) \
+        if audio_id.isdigit() else None
+    if audio is None:
+        abort(400)
+    # Pas de programmation dans le passé (heure de Paris, horaire de la ville de l'appareil).
+    row = db.query("SELECT times FROM prayer_times WHERE city_id = %s AND day = %s",
+                   (device["city_id"], day), one=True) if device["city_id"] else None
+    slot_time = (row["times"] or {}).get(prayer) if row else None
+    if not slot_time:
+        flash(f"{label} : horaire inconnu pour ce jour.", "error")
+        return back
+    if f"{day.isoformat()} {slot_time}" <= datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"):
+        flash(f"{label} : cet horaire est déjà passé.", "error")
+        return back
+    db.execute(
+        """INSERT INTO device_schedule (device_id, day, prayer, audio_id, created_by) VALUES (%s, %s, %s, %s, %s)
+           ON CONFLICT (device_id, day, prayer) DO UPDATE SET audio_id = EXCLUDED.audio_id,
+             created_by = EXCLUDED.created_by, created_at = now()""",
+        (device_id, day, prayer, audio["id"], g.user["id"]),
+    )
+    db.audit("schedule_set", device_id=device_id,
+             details={"date": day.isoformat(), "prayer": prayer, "audio_id": audio["id"], "name": audio["name"]})
+    flash(f"{label} à {slot_time} : {audio['name']} sera joué. Le Pi le reçoit au prochain passage.")
+    return back
 
 
 @bp.get("/devices/<int:device_id>/logs")
