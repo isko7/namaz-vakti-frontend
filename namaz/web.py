@@ -633,6 +633,8 @@ def _register_audio(category, name, url, pathname, sha256, size):
                     changed = True
             if changed:
                 db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), d["id"]))
+        # Les créneaux du calendrier qui avaient choisi l'ancien fichier gardent leur choix.
+        db.execute("UPDATE device_schedule SET audio_id = %s WHERE audio_id = %s", (row["id"], old["id"]))
         try:
             blob.delete([old["url"]])
         except Exception:  # noqa: BLE001 - suppression best effort
