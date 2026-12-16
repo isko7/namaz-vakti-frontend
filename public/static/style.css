@@ -377,8 +377,9 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .hero-hijri:has(#nc-hijri-text:empty) { display:none; }
 .hero-chips { display:flex; gap:6px; flex-wrap:wrap; min-height:0; }
 .hero-chips:empty { display:none; }
-.chip { font:inherit; font-size:.8rem; padding:4px 12px; border-radius:99px; color:#fff; cursor:pointer; border:1px solid rgba(255,255,255,.25);
-        background:rgba(255,255,255,.14); backdrop-filter:blur(6px); text-align:left; }
+/* rayon 16px : pastille ronde sur une ligne, rectangle arrondi si le texte passe sur deux lignes */
+.chip { font:inherit; font-size:.8rem; padding:4px 12px; border-radius:16px; color:#fff; cursor:pointer; border:1px solid rgba(255,255,255,.25);
+        background:rgba(255,255,255,.14); backdrop-filter:blur(6px); text-align:left; text-wrap:balance; }
 .chip:hover { background:rgba(255,255,255,.24); }
 .chip.kandil { background:linear-gradient(110deg, rgba(91,55,160,.85), rgba(140,90,210,.75)); }
 .chip.bayram { background:linear-gradient(110deg, rgba(15,107,79,.85), rgba(32,150,110,.75)); }
@@ -496,11 +497,15 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
   .stat-value { font-size:1rem; }
   .alert-switch { margin-left:0; flex-basis:100%; }
   .hero { grid-template-columns:1fr; min-height:0; border-radius:16px; }
-  .hero-info { padding:16px 16px 6px; gap:8px; }
+  /* bas plus généreux : le dessin du soleil ne colle plus aux deux blocs */
+  .hero-info { padding:16px 16px 18px; gap:8px; }
   .hero-arc { min-height:190px; }
   .hero-title { font-size:1.25rem; }
-  .hero-tiles { max-width:none; gap:8px; }
-  .tile { padding:8px 10px 9px; }
+  /* deux blocs plus étroits, calés sur les bords, contenu centré */
+  .hero-tiles { max-width:none; display:flex; justify-content:space-between; gap:12px; margin-top:6px; }
+  .tile { flex:0 0 max(44%, 122px); padding:8px 8px 9px; text-align:center; }
+  .tile-label { display:block; }
+  .tile-label .ic { vertical-align:-2px; margin-right:2px; }
   .tile-time { font-size:1.35rem; }
   .sky-mark text { font-size:10px; }
   .qibla-layout { grid-template-columns:1fr; justify-items:center; text-align:center; gap:10px; }

@@ -39,6 +39,8 @@ const weekday = (iso) => new Date(wall(iso) * 1000).getUTCDay();
 const realMs = (wallSec) => Date.now() + (wallSec - nowWall()) * 1000;   // heure de Paris → instant réel
 const pad = (n) => String(Math.floor(n)).padStart(2, "0");
 const hms = (s) => { s = Math.max(0, Math.floor(s)); return `${pad(s / 3600)}:${pad((s % 3600) / 60)}:${pad(s % 60)}`; };
+// Durée compacte « 10 h 05 » (bloc étroit du mobile).
+const hm = (s) => { const m = Math.max(0, Math.round(s / 60)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 const human = (s) => {
   s = Math.max(0, Math.round(s / 60)) * 60;
   const d = Math.floor(s / DAY), h = Math.floor((s % DAY) / 3600), m = Math.floor((s % 3600) / 60);
@@ -162,7 +164,7 @@ function renderHeader() {
     else items.push(["info", `✧ ${e.name}`]);
   }
   const next = upcomingCache.find((u) => u.i > 0);
-  if (next) items.push(["soft", `Prochain : ${next.name} ${next.i === 1 ? "demain" : `dans ${next.i} j`}${next.exact ? "" : " ≈"}`]);
+  if (next) items.push(["soft", `Prochain jour saint : ${next.name} ${next.i === 1 ? "demain" : `dans\u00a0${next.i}\u00a0j`}${next.exact ? "" : "\u00a0≈"}`]);
   chips.innerHTML = items.slice(0, 3).map(([cls, t]) => `<button type="button" class="chip ${cls}" data-open-cal>${t}</button>`).join("");
   chips.querySelectorAll("[data-open-cal]").forEach((b) => b.addEventListener("click", () => {
     const cal = document.getElementById("hijri-cal");
@@ -201,15 +203,16 @@ function tickTiles() {
   const iso = todayIso(), tomorrow = addDays(iso, 1);
   const fajr = at(iso, "fajr"), maghrib = at(iso, "maghrib"), fajrTomorrow = at(tomorrow, "fajr");
   let label, target, sub, mode = "";
+  // Textes courts, même forme que « Öğle · 12:58 » : ils tiennent dans les blocs étroits du mobile.
   if (isRamazan(iso) && fajr && now < fajr) {
-    mode = "sahur"; target = fajr; label = "Sahur jusqu'à " + dayOf(iso).times.fajr;
-    sub = `Ramazan, ${ramazanDay(iso)}e jour · ${human(maghrib - fajr)} de jeûne`;
+    mode = "sahur"; target = fajr; label = `${NAMES.fajr} · ${dayOf(iso).times.fajr}`;
+    sub = "Fin du sahur";
   } else if (isRamazan(iso) && maghrib && now < maghrib) {
-    mode = "iftar"; target = maghrib; label = "İftar dans";
-    sub = `à ${dayOf(iso).times.maghrib} · ${human(maghrib - fajr)} de jeûne`;
+    mode = "iftar"; target = maghrib; label = `İftar · ${dayOf(iso).times.maghrib}`;
+    sub = fajr ? `Jeûne de ${hm(maghrib - fajr)}` : "Hayırlı iftarlar";
   } else if (isRamazan(tomorrow) && fajrTomorrow && now < fajrTomorrow && (!maghrib || now >= maghrib)) {
-    mode = "sahur"; target = fajrTomorrow; label = "Sahur jusqu'à " + dayOf(tomorrow).times.fajr;
-    sub = ramazanDay(tomorrow) === 1 ? "Le Ramazan commence demain" : "Hayırlı iftarlar";
+    mode = "sahur"; target = fajrTomorrow; label = `${NAMES.fajr} · ${dayOf(tomorrow).times.fajr}`;
+    sub = ramazanDay(tomorrow) === 1 ? "Fin du 1er sahur" : "Fin du sahur";
   }
   if (!mode) {
     const n = nextEzan(now);
