@@ -88,7 +88,7 @@ def set_enabled(device, all_files, category, audio_id, enabled):
 def pending_commands(device_id):
     return db.query(
         """SELECT id, type, payload, created_at FROM commands
-           WHERE device_id = %s AND status = 'pending' AND expires_at > now()
+           WHERE device_id = %s AND status = 'pending' AND expires_at > now() AND type <> 'play_next'
            ORDER BY created_at""",
         (device_id,),
     )

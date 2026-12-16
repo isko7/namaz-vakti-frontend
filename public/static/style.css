@@ -243,7 +243,6 @@ ul.ezan-rows { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
 .ezan-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .rank { display:inline-block; min-width:1.6em; margin-right:6px; padding:0 5px; border-radius:6px; text-align:center;
         font-size:.75rem; font-weight:700; background:var(--accent-soft); color:var(--accent); }
-.badge.forced { background:var(--accent); color:var(--accent-text); }
 .ezan-actions { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
 .ezan-actions form { display:flex; gap:6px; margin:0; }
 .icon-btn { width:34px; height:34px; padding:0; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;
@@ -269,7 +268,7 @@ table.week td.slot-cell { padding:3px 2px; vertical-align:middle; }
 .slot-label.rotation { color:var(--muted); font-weight:400; }
 .legend-swatch { display:inline-block; font-size:.72rem; padding:1px 6px; border-radius:6px; border:1px solid transparent; }
 .legend-swatch.rotation { color:var(--muted); }
-.legend-swatch.chosen, .legend-swatch.forced { color:var(--accent); font-weight:600; }
+.legend-swatch.chosen { color:var(--accent); font-weight:600; }
 td.slot-cell.past { opacity:.55; }
 td.current .slot-btn, td.current .slot-label { color:inherit; }
 td.current.slot-cell .slot-btn { background:transparent; }

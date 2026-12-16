@@ -15,11 +15,11 @@ from .auth import admin_required, login_required
 
 bp = Blueprint("web", __name__)
 
-USER_COMMANDS = ("reboot", "restart", "play_next", "play_now")
+USER_COMMANDS = ("reboot", "restart", "play_now")
 COMMAND_LABELS = {
     "reboot": "Redémarrer le Pi",
     "restart": "Redémarrer le script",
-    "play_next": "MP3 forcé au prochain ezan",
+    "play_next": "MP3 forcé au prochain ezan (supprimé)",  # anciennes lignes de l'historique
     "play_now": "Jouer maintenant",
 }
 COMMAND_TTL = timedelta(hours=24)
@@ -178,14 +178,9 @@ def device_detail(device_id):
                ezan_list=ezan_list(files, playlists),
                schedule={f"{r['day'].isoformat()}|{r['prayer']}": r for r in manifest.scheduled_slots(device["id"], 0)},
                now_local=datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"),
-               forced_pending=next((c["payload"].get("audio_id") for c in commands
-                                    if c["type"] == "play_next" and c["status"] == "pending"), None),
                week=week_times(device["city_id"]))
-    forced_id = ctx["forced_pending"]
-    if forced_id is None and status["status"].get("forced_next"):
-        forced_id = next((f["id"] for f in files if f["name"] == status["status"]["forced_next"]), None)
     ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
-                               status["status"].get("rotation"), forced_id)
+                               status["status"].get("rotation"))
     ctx["rotation_known"] = "rotation" in status["status"]
     # Prochains ezan (hors Güneş) pour le compte à rebours de l'en-tête, avec l'ezan prévu.
     ctx["next_ezans"] = [
@@ -220,23 +215,20 @@ PRAYER_NAMES = {"fajr": "İmsak", "dhuhr": "Öğle", "asr": "İkindi", "maghrib"
 EZAN_CATEGORY = {"fajr": "sabah", "maghrib": "aksam", "dhuhr": "ezan", "asr": "ezan", "isha": "ezan"}
 
 
-def predict_plan(week, now_local, schedule, playlists, files, rotation, forced_id):
+def predict_plan(week, now_local, schedule, playlists, files, rotation):
     """Ezan qui sera joué à chaque créneau à venir, avec la même logique que l'agent du Pi :
-    1. MP3 forcé (au prochain ezan seulement), 2. ezan choisi pour le créneau, 3. rotation.
+    1. ezan choisi pour le créneau, 2. sinon rotation.
     Seule la rotation fait avancer l'index (comme sur le Pi). `rotation` = index courant remonté par le Pi."""
     by_id = {f["id"]: f for f in files}
     idx = {cat: int((rotation or {}).get(cat, 0) or 0) for cat in ("sabah", "aksam", "ezan")}
     plan = {}
-    first = True
     for d in week:
         for prayer in ("fajr", "dhuhr", "asr", "maghrib", "isha"):
             t = d["times"].get(prayer)
             if not t or f"{d['date']} {t}" <= now_local:
                 continue
             key = f"{d['date']}|{prayer}"
-            if first and forced_id in by_id:
-                plan[key] = {"name": by_id[forced_id]["name"], "kind": "forced", "audio_id": forced_id}
-            elif key in schedule:
+            if key in schedule:
                 plan[key] = {"name": schedule[key]["name"], "kind": "chosen", "audio_id": schedule[key]["audio_id"]}
             else:
                 cat = EZAN_CATEGORY[prayer]
@@ -245,7 +237,6 @@ def predict_plan(week, now_local, schedule, playlists, files, rotation, forced_i
                     fid = ids[idx[cat] % len(ids)]
                     idx[cat] = (idx[cat] % len(ids)) + 1
                     plan[key] = {"name": by_id[fid]["name"], "kind": "rotation", "audio_id": fid}
-            first = False
     return plan
 
 
@@ -325,7 +316,7 @@ def device_command(device_id):
     if ctype not in USER_COMMANDS:
         abort(400)
     payload = {}
-    if ctype in ("play_next", "play_now"):
+    if ctype == "play_now":
         try:
             audio_id = int(request.form.get("audio_id", ""))
         except ValueError:
@@ -334,12 +325,6 @@ def device_command(device_id):
         if audio is None:
             abort(400)
         payload = {"audio_id": audio["id"], "name": audio["name"]}
-        if ctype == "play_next":
-            # Un seul MP3 forcé à la fois : le nouveau remplace l'ancien.
-            db.execute(
-                "UPDATE commands SET status = 'cancelled' WHERE device_id = %s AND type = 'play_next' AND status = 'pending'",
-                (device_id,),
-            )
     cid = uuid.uuid4()
     db.execute(
         "INSERT INTO commands (id, device_id, type, payload, created_by, expires_at) VALUES (%s, %s, %s, %s, %s, %s)",

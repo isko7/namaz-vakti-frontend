@@ -34,7 +34,6 @@
   <p class="muted legend">
     <span class="legend-item"><span class="legend-swatch rotation">Nom</span> prévu par la rotation</span>
     <span class="legend-item"><span class="legend-swatch chosen">♪ Nom</span> choisi pour ce créneau</span>
-    <span class="legend-item"><span class="legend-swatch forced">⏭ Nom</span> forcé au prochain ezan</span>
     <span class="legend-item">⏳ pas encore sur le Pi</span>
   </p>
   <p class="muted">Clique sur un horaire pour choisir l'ezan joué à ce moment-là.
@@ -74,7 +73,6 @@
     <dt>Dernier contact</dt><dd>{{ device.last_seen_at | ago }} <span class="muted">({{ device.last_seen_at | local }})</span></dd>
     <dt>Dernier MP3 joué</dt><dd>{% if s.last_played %}{{ s.last_played.file }} — {{ s.last_played.event | cap }}, {{ s.last_played.at | local }}{% else %}—{% endif %}</dd>
     <dt>Prochain événement</dt><dd>{% if s.next_event %}{{ s.next_event.event | cap }} à {{ s.next_event.at | local('%H:%M') }}{% if s.next_event.file %} — ♪ {{ s.next_event.file }}{% endif %}{% else %}—{% endif %}</dd>
-    <dt>MP3 forcé en attente</dt><dd>{{ s.forced_next or '—' }}</dd>
     <dt>Horaires du jour (Pi)</dt><dd>{% if s.today_times %}{% for k, n in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] if s.today_times.get(k) %}{{ n }} {{ s.today_times[k] }}{% if not loop.last %} · {% endif %}{% endfor %}{% else %}—{% endif %}{% if s.times_stale %} <span class="badge warn">horaires périmés</span>{% endif %}</dd>
     <dt>Disque libre</dt><dd>{{ s.disk_free | filesize if s.disk_free else '—' }}</dd>
     <dt>Température</dt><dd>{{ (s.cpu_temp ~ ' °C') if s.cpu_temp else '—' }}</dd>
@@ -96,7 +94,6 @@
 
     <p class="muted legend">
       <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
-      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5l8 7-8 7zM14 5l6 7-6 7"/></svg> forcer au prochain ezan</span>
       <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur le Pi maintenant</span>
       <span class="legend-item"><span class="switch-mini"></span> actif / inactif sur ce Pi</span>
     </p>
@@ -125,15 +122,12 @@
                 {% if not r.enabled %}<span class="badge">désactivé</span>
                 {% elif f.id in present %}<span class="badge ok">sur le Pi</span>
                 {% else %}<span class="badge warn">en attente</span>{% endif %}
-                {% if forced_pending == f.id or (s.forced_next and s.forced_next == f.name) %}<span class="badge forced">forcé au prochain ezan</span>{% endif %}
               </span>
             </div>
             <div class="ezan-actions">
               <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="audio_id" value="{{ f.id }}"><input type="hidden" name="anchor" value="cat-{{ g.cat }}">
-                <button class="icon-btn" name="type" value="play_next" title="Forcer au prochain ezan" aria-label="Forcer {{ f.name }} au prochain ezan">
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l8 7-8 7zM14 5l6 7-6 7"/></svg></button>
                 <button class="icon-btn" name="type" value="play_now" title="Jouer sur le Pi maintenant" aria-label="Jouer {{ f.name }} sur le Pi maintenant">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
               </form>
@@ -153,8 +147,7 @@
       </details>
     {% endfor %}
     </div>
-    <p class="muted">Un MP3 forcé est joué au prochain ezan à la place du MP3 prévu. S'il n'est pas encore sur le Pi à ce moment-là, le MP3 prévu est joué.
-      Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.</p>
+    <p class="muted">Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.</p>
   </details>
 </section>
 

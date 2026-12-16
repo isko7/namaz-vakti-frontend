@@ -116,3 +116,6 @@ CREATE TABLE IF NOT EXISTS device_schedule (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (device_id, day, prayer)
 );
+
+-- v5 : le « MP3 forcé au prochain ezan » n'existe plus ; les forçages en attente sont annulés.
+UPDATE commands SET status = 'cancelled', result = 'fonction supprimée' WHERE type = 'play_next' AND status = 'pending';
