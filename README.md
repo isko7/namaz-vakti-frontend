@@ -6,7 +6,7 @@ Les Raspberry Pi (dépôt `namaz-vakti`) viennent chercher leur manifeste ici. L
 ## Rôles
 
 - **Admin** : gère les comptes et choisit qui a accès à quels Pis. Gère aussi les appareils (déclaration, jeton, ville, alertes, playlists), la bibliothèque MP3, les villes, la version de l'agent et le journal.
-- **Utilisateur** : voit uniquement les Pis qui lui sont attribués. Il peut forcer un MP3 existant au prochain ezan, jouer un MP3 maintenant, redémarrer le script ou le Pi.
+- **Utilisateur** : voit uniquement les Pis qui lui sont attribués. Il peut activer ou désactiver les MP3 de chacun, forcer un MP3 au prochain ezan, jouer un MP3 sur le Pi, et redémarrer le script ou le Pi.
 
 Les droits sont vérifiés côté serveur à chaque action. Un compte désactivé perd immédiatement ses sessions. Le dernier admin ne peut être ni désactivé ni rétrogradé. Après 5 échecs de connexion, le compte est bloqué 15 minutes. Toutes les actions sont tracées dans le journal.
 
