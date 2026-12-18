@@ -154,7 +154,7 @@ def login():
         if error:
             flash(error, "error")
             return render_template("login.html"), 401
-        auth.start_session(user)
+        auth.start_session(user, remember=request.form.get("remember") == "1")
         db.audit("login", user=user)
         nxt = request.args.get("next", "")
         return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("web.dashboard"))
@@ -189,7 +189,8 @@ def change_password():
             )
             db.audit("password_changed")
             user = db.query("SELECT * FROM users WHERE id = %s", (g.user["id"],), one=True)
-            auth.start_session(user)
+            from flask import session
+            auth.start_session(user, remember=session.get("remember", False))   # garde le choix « Rester connecté »
             flash("Mot de passe modifié.")
             return redirect(url_for("web.dashboard"))
     return render_template("password.html")

@@ -38,11 +38,13 @@
 html { -webkit-text-size-adjust: 100%; }
 body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
 a { color:var(--accent); }
-main { max-width:1200px; margin:0 auto; padding:24px 16px 64px; }
+main { max-width:1200px; margin:0 auto; padding:24px max(16px, env(safe-area-inset-right)) calc(64px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 h1 { font-size:1.6rem; margin:.2em 0 .6em; } h2 { font-size:1.15rem; margin:0 0 .8em; } h3 { font-size:1rem; margin:1.2em 0 .5em; }
 
 /* ------------------------------------------------------------ header */
-.topbar { display:flex; gap:12px 20px; align-items:center; padding:0 20px; height:56px; background:var(--top); color:var(--top-text);
+/* env(safe-area-*) : appli installée sur iPhone, le bandeau passe sous la barre d'état et évite l'encoche */
+.topbar { display:flex; gap:12px 20px; align-items:center; background:var(--top); color:var(--top-text);
+          padding:env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); height:calc(56px + env(safe-area-inset-top));
           position:sticky; top:0; z-index:30; box-shadow:0 1px 0 rgba(0,0,0,.08); }
 .topbar a, .topbar .link { color:var(--top-text); text-decoration:none; }
 .brand { display:inline-flex; align-items:center; gap:8px; font-weight:700; white-space:nowrap; font-size:1.02rem; }
@@ -80,11 +82,11 @@ button.icon:hover { background:rgba(255,255,255,.24); }
 .nav-backdrop[hidden] { display:none; }
 
 @media (max-width: 860px) {
-  .topbar { padding:0 12px; height:54px; gap:10px; }
+  .topbar { padding:env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); height:calc(54px + env(safe-area-inset-top)); gap:10px; }
   .nav-toggle { display:inline-flex !important; }
-  .nav-panel { position:fixed; top:54px; left:0; right:0; z-index:30; flex-direction:column; align-items:stretch; gap:0;
+  .nav-panel { position:fixed; top:calc(54px + env(safe-area-inset-top)); left:0; right:0; z-index:30; flex-direction:column; align-items:stretch; gap:0;
                background:var(--top); padding:8px 10px 14px; box-shadow:0 12px 28px rgba(0,0,0,.25);
-               max-height:calc(100dvh - 54px); overflow-y:auto; border-radius:0 0 16px 16px;
+               max-height:calc(100dvh - 54px - env(safe-area-inset-top)); overflow-y:auto; border-radius:0 0 16px 16px;
                transform:translateY(-8px); opacity:0; visibility:hidden; transition:transform .18s ease, opacity .18s ease, visibility 0s .18s; }
   .topbar.open .nav-panel { transform:none; opacity:1; visibility:visible; transition:transform .18s ease, opacity .18s ease; }
   .topbar nav { flex-direction:column; gap:2px; overflow:visible; }
@@ -215,7 +217,7 @@ ol.file-list li .muted { margin-left:auto; }
 .play-btn.big svg { width:18px; height:18px; }
 .row > .play-btn { align-self:center; }
 td.file-cell { display:flex; gap:8px; align-items:center; }
-.player { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:min(720px, calc(100% - 20px)); z-index:20;
+.player { position:fixed; left:50%; bottom:calc(16px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(720px, calc(100% - 20px)); z-index:20;
           display:flex; align-items:center; gap:12px; padding:10px 14px; background:var(--card); border:1px solid var(--line);
           border-radius:14px; box-shadow:0 8px 30px rgba(0,0,0,.18); }
 .player[hidden] { display:none; }
@@ -228,7 +230,7 @@ td.file-cell { display:flex; gap:8px; align-items:center; }
 .player-vol { width:90px; }
 .player-close { background:transparent; color:var(--muted); padding:4px 8px; }
 .player-close:hover { color:var(--text); background:var(--secondary); }
-body.has-player main { padding-bottom:110px; }
+body.has-player main { padding-bottom:calc(110px + env(safe-area-inset-bottom)); }
 
 /* ------------------------------------------------------------ liste des ezan */
 section[id], details[id] { scroll-margin-top:72px; }
@@ -390,8 +392,15 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .hero-tiles { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:auto; max-width:480px; }
 .tile { border-radius:14px; padding:10px 14px 11px; background:rgba(6,14,34,.42); border:1px solid rgba(255,255,255,.14);
         backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); min-width:0; }
-.tile-count { border-left:3px solid #ffd23f; }
-.tile-count.ramazan { border-left-color:#9cc3ff; }
+/* Contour du compte à rebours : il fait le tour du bloc entre l'ezan précédent et le suivant
+   (blanc, orange à -45 min, rouge à -10 min). Dessiné par today.js à la taille du bloc. */
+.tile-count { position:relative; }
+.tile-ring { position:absolute; left:-1px; top:-1px; pointer-events:none; overflow:visible; }
+.ring-bar { fill:none; stroke:rgba(255,255,255,.92); stroke-width:3; stroke-linecap:round;
+            transition:stroke-dasharray .8s ease-out, stroke .4s, filter .4s; }
+.tile-ring.empty .ring-bar { visibility:hidden; }
+.tile-ring.soon .ring-bar { stroke:#ffb547; }
+.tile-ring.urgent .ring-bar { stroke:#ff6b6b; filter:drop-shadow(0 0 3px rgba(255,107,107,.8)); }
 .tile-label { font-size:.72rem; opacity:.85; display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tile-label .ic { width:13px; height:13px; flex:0 0 auto; }
 .tile-time { font-size:1.6rem; font-weight:750; line-height:1.15; font-variant-numeric:tabular-nums; letter-spacing:.01em; margin-top:2px; transition:color .4s; }
@@ -473,9 +482,23 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .hl-date { font-size:.78rem; color:var(--muted); }
 .hijri-holy h3 { margin-top:0; }
 
+/* ------------------------------------------------------------ appli installable */
+#install-btn svg { display:block; }
+.install-banner { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--line); border-radius:14px;
+                  padding:12px 14px; margin-bottom:16px; box-shadow:var(--shadow); }
+.install-banner img { border-radius:11px; flex:0 0 auto; }
+.install-text { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.35; }
+.install-text span { color:var(--muted); font-size:.86rem; }
+.install-actions { display:flex; align-items:center; gap:6px; }
+.install-actions .link { color:var(--muted); }
+dialog.ios-install ol { padding-left:1.3em; margin:.7em 0; }
+dialog.ios-install li { margin:.5em 0; }
+.ios-ic { width:20px; height:20px; vertical-align:-4px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+@media (max-width: 520px) { .install-banner { flex-wrap:wrap; } .install-actions { flex-basis:100%; justify-content:flex-end; } }
+
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {
-  main { padding:16px 10px 48px; }
+  main { padding:16px max(10px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
   h1 { font-size:1.35rem; }
   .card { padding:14px; border-radius:10px; }
   /* Les tableaux défilent horizontalement au lieu de déborder. */
@@ -493,7 +516,7 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
   .row > button { flex:1 1 auto; }
   label.check { margin-right:10px; }
   .narrow { margin:16px auto; }
-  .player { bottom:8px; gap:8px; padding:8px 10px; }
+  .player { bottom:calc(8px + env(safe-area-inset-bottom)); gap:8px; padding:8px 10px; }
   .stat-grid { grid-template-columns:1fr 1fr; gap:8px; }
   .stat { padding:8px 10px; }
   .stat-value { font-size:1rem; }

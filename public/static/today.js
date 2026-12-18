@@ -193,6 +193,41 @@ function nextEzan(now) {
   }
   return null;
 }
+function prevEzan(now) {
+  let best = null;
+  for (const d of days) for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"]) {
+    const t = at(d.date, p);
+    if (t && t <= now && (!best || t > best)) best = t;
+  }
+  return best;
+}
+
+// Contour du compte à rebours : un trait qui part du haut du bloc et en fait le tour (sens horaire)
+// à mesure que l'échéance approche. Le chemin est recalculé à la taille réelle du bloc.
+const ring = countdown && countdown.querySelector(".tile-ring");
+const ringBar = ring && ring.querySelector(".ring-bar");
+let ringLen = 0, ringProgress = 0;
+function layoutRing() {
+  if (!ringBar) return;
+  const w = countdown.offsetWidth, h = countdown.offsetHeight;
+  if (!w || !h) return;
+  ring.setAttribute("width", w); ring.setAttribute("height", h); ring.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  const i = 1.5, r = Math.max(0, (parseFloat(getComputedStyle(countdown).borderTopLeftRadius) || 0) - i);
+  const x0 = i, y0 = i, x1 = w - i, y1 = h - i;
+  ringBar.setAttribute("d", `M${w / 2} ${y0}H${x1 - r}A${r} ${r} 0 0 1 ${x1} ${y0 + r}V${y1 - r}A${r} ${r} 0 0 1 ${x1 - r} ${y1}`
+    + `H${x0 + r}A${r} ${r} 0 0 1 ${x0} ${y1 - r}V${y0 + r}A${r} ${r} 0 0 1 ${x0 + r} ${y0}Z`);
+  const first = !ringLen;
+  ringLen = ringBar.getTotalLength();
+  if (first) { ringBar.style.strokeDasharray = `0 ${ringLen}`; void ringBar.getBoundingClientRect(); }   // le trait se dessine à l'arrivée
+  setRing(ringProgress);
+}
+function setRing(p) {
+  ringProgress = p;
+  if (!ringLen) return;
+  ringBar.style.strokeDasharray = `${(ringLen * p).toFixed(1)} ${ringLen.toFixed(1)}`;
+  ring.classList.toggle("empty", p < 0.005);
+}
+if (ring && "ResizeObserver" in window) new ResizeObserver(layoutRing).observe(countdown);
 function tickTiles() {
   const t = timeFmt.format(new Date());
   ncTime.innerHTML = `${t.slice(0, 5)}<span class="sec">:${t.slice(6, 8)}</span>`;
@@ -226,8 +261,19 @@ function tickTiles() {
   cdClock.textContent = (d ? `${d} j ` : "") + hms(left % DAY);
   if (cdSub.textContent !== sub) cdSub.textContent = sub;
   countdown.classList.toggle("ramazan", !!mode);
-  cdClock.classList.toggle("urgent", left <= 10 * 60);                       // seuls les chiffres changent de couleur
-  cdClock.classList.toggle("soon", left > 10 * 60 && left <= 45 * 60);
+  const urgent = left <= 10 * 60, soon = left > 10 * 60 && left <= 45 * 60;
+  cdClock.classList.toggle("urgent", urgent);                                // chiffres et contour changent de couleur
+  cdClock.classList.toggle("soon", soon);
+  if (ring) {
+    // Début de la période : ezan précédent ; pendant le Ramazan, imsak (jeûne) ou iftar (nuit jusqu'au sahur).
+    let start = mode === "iftar" ? fajr
+      : mode === "sahur" ? (maghrib && now >= maghrib ? maghrib : at(addDays(iso, -1), "maghrib"))
+      : prevEzan(now);
+    if (!start || start >= target) start = target - 2 * 3600;
+    ring.classList.toggle("urgent", urgent);
+    ring.classList.toggle("soon", soon);
+    setRing(Math.min(1, Math.max(0, (now - start) / (target - start))));
+  }
 }
 
 // ------------------------------------------------------------------ ciel : dégradé, étoiles, arc du soleil

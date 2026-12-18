@@ -1,9 +1,10 @@
 """Point d'entrée Flask (détecté automatiquement par Vercel)."""
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Flask, g, render_template
+from flask import Flask, g, render_template, url_for
 
 from namaz import api, auth, db, web
 
@@ -22,6 +23,7 @@ app.config.update(
 if os.environ.get("VERCEL") and not os.environ.get("SECRET_KEY"):
     raise RuntimeError("SECRET_KEY doit être défini en production")
 
+app.session_interface = auth.RememberSessionInterface()   # « Rester connecté » : 30 jours, sinon 12 h
 app.register_blueprint(api.bp)
 app.register_blueprint(web.bp)
 app.teardown_appcontext(db.close_db)
@@ -30,7 +32,7 @@ app.teardown_appcontext(db.close_db)
 @app.before_request
 def before_request():
     from flask import request
-    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob"):
+    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline"):
         return
     auth.load_current_user()
     auth.check_csrf()
@@ -100,6 +102,49 @@ def filesize(n):
 def favicon():
     # Les navigateurs demandent /favicon.ico d'office : on sert l'icône PNG.
     return app.send_static_file("favicon-32.png")
+
+
+# --------------------------------------------------------------------------- appli installable (Android, iOS, ordinateur)
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    """Fiche de l'appli : nom, icônes, couleurs, ouverture en plein écran depuis l'écran d'accueil."""
+    icon = lambda f, size, purpose: {"src": url_for("static", filename=f), "sizes": size, "type": "image/png", "purpose": purpose}
+    data = {
+        "id": "/",
+        "name": "Namaz Vakti",
+        "short_name": "Namaz Vakti",
+        "description": "Horaires de prière, compte à rebours avant l'ezan, Kıble et calendrier hégirien ; pilotage des Raspis.",
+        "lang": "fr",
+        "dir": "ltr",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#11665a",
+        "theme_color": "#11665a",
+        "categories": ["lifestyle", "utilities"],
+        "icons": [icon("favicon-192.png", "192x192", "any"), icon("icon-512.png", "512x512", "any"),
+                  icon("icon-maskable-192.png", "192x192", "maskable"), icon("icon-maskable-512.png", "512x512", "maskable")],
+    }
+    resp = app.response_class(json.dumps(data, ensure_ascii=False), mimetype="application/manifest+json")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@app.get("/sw.js")
+def service_worker():
+    """Service worker, servi à la racine pour couvrir tout le site. Sa version suit le commit déployé :
+    après chaque déploiement, le navigateur installe la nouvelle version."""
+    version = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev")[:12]
+    resp = app.response_class(render_template("sw.js", version=version), mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/offline")
+def offline():
+    """Page affichée par le service worker quand le réseau manque (mise en cache à l'installation)."""
+    return render_template("offline.html")
 
 
 @app.errorhandler(403)

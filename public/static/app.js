@@ -7,6 +7,7 @@
   if (!btn) return;
   const ORDER = ["system", "light", "dark"];
   const LABEL = { system: "système", light: "clair", dark: "sombre" };
+  const bars = document.querySelectorAll('meta[name="theme-color"]');   // couleur de la barre d'état (appli installée)
   const current = () => {
     try { return localStorage.getItem("theme") || "system"; } catch (e) { return "system"; }
   };
@@ -14,11 +15,49 @@
     if (mode === "system") { delete root.dataset.theme; } else { root.dataset.theme = mode; }
     try { mode === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", mode); } catch (e) { /* navigation privée */ }
     btn.dataset.mode = mode;
+    bars.forEach((m) => { m.content = mode === "system" ? m.dataset.color : mode === "dark" ? "#12312b" : "#11665a"; });
     btn.title = `Thème : ${LABEL[mode]} (cliquer pour changer)`;
     btn.setAttribute("aria-label", btn.title);
   };
   apply(current());
   btn.addEventListener("click", () => apply(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length]));
+})();
+
+// ---------------------------------------------------------------- appli installable (Android, iPhone, ordinateur)
+(() => {
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => { /* le site marche aussi sans */ }));
+  }
+  const btn = document.getElementById("install-btn");
+  const banner = document.getElementById("install-banner");
+  const dlg = document.getElementById("ios-install");
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (!btn || standalone) return;   // déjà ouverte comme une appli
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const mobile = matchMedia("(pointer: coarse)").matches;
+  const hintOff = () => { try { return localStorage.getItem("installHint") === "off"; } catch (e) { return false; } };
+  const stopHint = () => { if (banner) banner.hidden = true; try { localStorage.setItem("installHint", "off"); } catch (e) { /* ignore */ } };
+  let deferred = null;   // invitation d'installation d'Android / Chrome, gardée pour le clic
+  const show = () => { btn.hidden = false; if (banner && mobile && !hintOff()) banner.hidden = false; };
+  const hide = () => { btn.hidden = true; if (banner) banner.hidden = true; };
+  const install = async () => {
+    if (deferred) {
+      const ev = deferred; deferred = null;
+      ev.prompt();
+      const choice = await ev.userChoice.catch(() => null);
+      hide();   // Chrome reproposera l'installation plus tard si elle a été refusée
+      if (choice && choice.outcome === "dismissed" && banner) stopHint();
+    } else if (isIOS && dlg && dlg.showModal) {
+      dlg.showModal();   // iPhone : pas d'invitation automatique, on explique le geste
+    }
+  };
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferred = e; show(); });
+  addEventListener("appinstalled", hide);
+  if (isIOS) show();
+  btn.addEventListener("click", install);
+  document.getElementById("install-banner-go")?.addEventListener("click", install);
+  document.getElementById("install-banner-close")?.addEventListener("click", stopHint);
+  document.getElementById("ios-install-ok")?.addEventListener("click", () => { dlg.close(); stopHint(); });
 })();
 
 // ---------------------------------------------------------------- vakit en cours
