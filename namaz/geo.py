@@ -1,4 +1,7 @@
 """Coordonnées des villes (pour la Kıble) : géocodage automatique via Open-Meteo (gratuit, sans clé)."""
+import re
+import unicodedata
+
 import requests
 
 GEOCODER = "https://geocoding-api.open-meteo.com/v1/search"
@@ -21,6 +24,22 @@ def geocode(name, country_code="FR"):
     best = next((r for r in results if r.get("country_code") == country_code), results[0])
     label = ", ".join(x for x in (best.get("name"), best.get("admin2") or best.get("admin1"), best.get("country")) if x)
     return float(best["latitude"]), float(best["longitude"]), label
+
+
+def _key(name):
+    """Nom réduit pour comparer deux écritures : sans accents, majuscules, espaces ni tirets (« Saint-Denis » = « saint denis »)."""
+    s = unicodedata.normalize("NFKD", name or "")
+    return re.sub(r"[^a-z0-9]", "", "".join(ch for ch in s if not unicodedata.combining(ch)).lower())
+
+
+def name_from_label(label):
+    """Premier élément du libellé du géocodage : « Châteaudun, Eure-et-Loir, France » → « Châteaudun »."""
+    return (label or "").split(", ")[0].strip() or None
+
+
+def official_name(typed, found):
+    """Nom officiel trouvé (avec accents), seulement s'il s'agit bien du nom saisi : sinon None."""
+    return found if found and _key(found) == _key(typed) else None
 
 
 KAABA = (21.4225, 39.8262)

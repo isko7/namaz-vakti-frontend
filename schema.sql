@@ -129,3 +129,7 @@ ALTER TABLE audio_files ADD CONSTRAINT audio_files_category_check
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS lon DOUBLE PRECISION;
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS geo_label TEXT;
+
+-- v8 : nom officiel des villes, avec accents et majuscules (« Châteaudun », « Vendôme ») : repris du géocodage
+-- quand il correspond au nom saisi, ou corrigé à la main sur la page Villes. Vide : nom saisi, en majuscules.
+ALTER TABLE cities ADD COLUMN IF NOT EXISTS display_name TEXT;

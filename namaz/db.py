@@ -88,6 +88,12 @@ def init_schema(conn):
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema.sql")
     with open(path, encoding="utf-8") as f:
         conn.execute(f.read())
+    # Villes déjà localisées : leur nom officiel (accents) est dans le libellé du géocodage.
+    from . import geo
+    for c in conn.execute("SELECT id, name, geo_label FROM cities WHERE display_name IS NULL AND geo_label IS NOT NULL").fetchall():
+        official = geo.official_name(c["name"], geo.name_from_label(c["geo_label"]))
+        if official:
+            conn.execute("UPDATE cities SET display_name = %s WHERE id = %s", (official, c["id"]))
     conn.commit()
 
 

@@ -96,6 +96,16 @@ def fetch_city(token, city):
     return len(days)
 
 
+def city_label(city):
+    """Nom affiché d'une ville : nom officiel s'il est connu (« Châteaudun »), sinon le nom saisi avec majuscules."""
+    if not city:
+        return ""
+    name = city.get("display_name")
+    if name:
+        return name
+    return re.sub(r"(^|[\s\-'’])(\w)", lambda m: m.group(1) + m.group(2).upper(), str(city.get("name") or ""))
+
+
 def refresh_all(city_ids=None):
     """Met à jour les villes (toutes, ou celles demandées). Retourne un rapport par ville."""
     cities = db.query("SELECT * FROM cities ORDER BY name")
@@ -108,7 +118,7 @@ def refresh_all(city_ids=None):
         token = authenticate()
     except (DiyanetError, requests.RequestException) as e:
         for c in cities:
-            report[c["name"]] = f"échec : {e}"
+            report[city_label(c)] = f"échec : {e}"
         return report
     for city in cities:
         try:
@@ -121,14 +131,19 @@ def refresh_all(city_ids=None):
             (datetime.now(timezone.utc), status, city["id"]),
         )
         db.commit()
-        report[city["name"]] = status
-    # Coordonnées manquantes (Kıble) : géolocalisation automatique, sans bloquer les horaires.
+        report[city_label(city)] = status
+    # Coordonnées manquantes (Kıble) ou nom officiel inconnu (accents) : géolocalisation automatique,
+    # sans bloquer les horaires. Des coordonnées saisies à la main ne sont jamais remplacées.
     for city in cities:
-        if city.get("lat") is None:
+        if city.get("lat") is None or not city.get("display_name"):
             try:
                 from . import geo
                 lat, lon, label = geo.geocode(city["name"])
-                db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city["id"]))
+                if city.get("lat") is None:
+                    db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city["id"]))
+                official = geo.official_name(city["name"], geo.name_from_label(label))
+                if official:
+                    db.execute("UPDATE cities SET display_name = COALESCE(display_name, %s) WHERE id = %s", (official, city["id"]))
                 db.commit()
             except Exception:  # noqa: BLE001 - best effort, l'admin peut saisir les coordonnées à la main
                 pass

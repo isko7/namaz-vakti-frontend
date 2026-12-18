@@ -38,11 +38,13 @@ Les horaires sont récupérés par le **schedule Vercel** `prayer-times` (`verce
 
 ## Calendrier hégirien, jours saints, Kıble
 
+Les villes s'affichent avec leur nom officiel, accents compris (« Châteaudun », « Vendôme ») : il est repris du géocodage quand il correspond au nom saisi, et se corrige à la main sur la page **Villes** (« Nom affiché »).
+
 Chaque récupération Diyanet conserve, en plus des six horaires, la date hégirienne (`hijriDateLong`, `hijriDateShort`), l'heure de la Kıble (`qiblaTime`) et les lever/coucher astronomiques. Seules les valeurs valides sont gardées (heure `HH:MM` différente de `00:00`). La page **Villes** indique pour chaque ville les champs réellement reçus.
 
 Sur la page d'un appareil :
 - **Horloge** : date hégirienne et phase de la lune (calculée dans le navigateur, sans image externe).
-- **En-tête « ciel »** : dégradé selon l'heure (aube, jour, crépuscule, nuit étoilée), arc du soleil entre les horaires avec le soleil ou la lune en direct, heure actuelle et compte à rebours. Le contour du compte à rebours fait le tour du bloc entre l'ezan précédent et le suivant (pendant le Ramazan : le jeûne, puis la nuit jusqu'à la fin du sahur) ; il est blanc, orange à 45 min de l'échéance, rouge à 10 min.
+- **En-tête « ciel »** (pleine largeur sous le bandeau, le bas se fond dans la page) : dégradé selon l'heure (aube, jour, crépuscule, nuit étoilée), arc du soleil entre les horaires avec le soleil ou la lune en direct, heure actuelle et compte à rebours. Le contour du compte à rebours fait le tour du bloc entre l'ezan précédent et le suivant (pendant le Ramazan : le jeûne, puis la nuit jusqu'à la fin du sahur) ; il est blanc, orange à 45 min de l'échéance, rouge à 10 min.
 - **Calendrier hégirien** (replié à l'arrivée sur la page, les puces de l'en-tête l'ouvrent) : grille du mois, lune de chaque jour, jours saints de l'année.
 - **Puces des jours saints** : Kandil du soir (Regaip, Miraç, Berat, Kadir, Mevlid), Bayram, arife, Ramazan, et à venir (prochaine nuit sainte, début du Ramazan, compte à rebours jusqu'au Bayram). Les dates au-delà de la semaine Diyanet sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet, et marquées « date estimée ».
 - **Ramazan** : le compte à rebours vise l'iftar (« İftar · 17:08 », avec la durée du jeûne du jour), puis la fin du sahur (« İmsak · 06:58 »).
