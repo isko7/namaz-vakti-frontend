@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 from flask import abort, flash, g, redirect, request, session, url_for
+from flask.sessions import SecureCookieSessionInterface
+from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
@@ -59,11 +61,44 @@ def attempt_login(username, password):
     return user, None
 
 
-def start_session(user):
+REMEMBER_LIFETIME = timedelta(days=30)
+
+
+class RememberSessionInterface(SecureCookieSessionInterface):
+    """Cookie de session signé, comme Flask, avec deux durées comptées depuis la dernière visite :
+    30 jours si « Rester connecté » est coché (appli installée sur le téléphone), sinon
+    PERMANENT_SESSION_LIFETIME (12 h). Changer de mot de passe déconnecte toujours partout (« sv »)."""
+
+    def lifetime(self, app, data):
+        return REMEMBER_LIFETIME if data.get("remember") else app.permanent_session_lifetime
+
+    def open_session(self, app, request):
+        s = self.get_signing_serializer(app)
+        if s is None:
+            return None
+        val = request.cookies.get(self.get_cookie_name(app))
+        if not val:
+            return self.session_class()
+        try:
+            data, signed_at = s.loads(val, max_age=int(REMEMBER_LIFETIME.total_seconds()), return_timestamp=True)
+        except BadSignature:
+            return self.session_class()
+        if datetime.now(timezone.utc) - signed_at > self.lifetime(app, data):
+            return self.session_class()
+        return self.session_class(data)
+
+    def get_expiration_time(self, app, session):
+        if session.permanent:
+            return datetime.now(timezone.utc) + self.lifetime(app, session)
+        return None
+
+
+def start_session(user, remember=False):
     session.clear()
     session["uid"] = user["id"]
     session["sv"] = user["session_version"]
     session["csrf"] = secrets.token_urlsafe(32)
+    session["remember"] = bool(remember)
     session.permanent = True
 
 

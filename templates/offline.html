@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11665a">
+  <title>Pas de connexion · Namaz Vakti</title>
+  {# Page autonome (styles et logo intégrés) : elle est affichée sans réseau, depuis le cache du service worker. #}
+  <style>
+    body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; box-sizing:border-box;
+           padding:max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+           font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align:center; color:#fff;
+           background:radial-gradient(120% 90% at 50% 0%, #1b8a78 0%, #11665a 55%, #0c4a41 100%); }
+    .box { max-width:360px; }
+    svg { width:76px; height:76px; }
+    h1 { font-size:1.45rem; margin:.5em 0 .3em; }
+    p { margin:.45em 0; opacity:.92; }
+    button { margin-top:1.3em; font:inherit; font-weight:600; padding:11px 26px; border:0; border-radius:999px;
+             background:#fff; color:#11665a; cursor:pointer; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(8 8)" fill="#fff">
+      <path d="M40 29A16 16 0 0 1 19 8a16 16 0 1 0 21 21z"/>
+      <path d="M34 4l1.5 3.4L39 8.6l-3.5 1.2L34 13.4l-1.5-3.6L29 8.6l3.5-1.2z"/></g></svg>
+    <h1>Pas de connexion</h1>
+    <p>Namaz Vakti n'est pas joignable pour le moment.</p>
+    <p>Les Raspis continuent de jouer l'ezan à l'heure&nbsp;: elles gardent les horaires de la semaine.</p>
+    <button type="button" onclick="location.reload()">Réessayer</button>
+  </div>
+  <script>addEventListener("online", () => location.reload());   // le réseau revient : on recharge la page demandée</script>
+</body>
+</html>

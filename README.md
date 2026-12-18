@@ -8,7 +8,7 @@ Les Raspberry Pi (dépôt `namaz-vakti`) viennent chercher leur manifeste ici. L
 - **Admin** : gère les comptes et choisit qui a accès à quelles Raspis. Gère aussi les appareils (déclaration, jeton, ville, alertes, playlists), la bibliothèque MP3, les villes, la version de l'agent et le journal.
 - **Utilisateur** : voit uniquement les Raspis qui lui sont attribuées. Il peut activer ou désactiver les MP3 et les alertes de chacune, choisir l'ezan d'un créneau dans le calendrier, jouer un MP3 sur la Raspi, et redémarrer le script ou la Raspi.
 
-Les droits sont vérifiés côté serveur à chaque action. Un compte désactivé perd immédiatement ses sessions. Le dernier admin ne peut être ni désactivé ni rétrogradé. Après 5 échecs de connexion, le compte est bloqué 15 minutes. Toutes les actions sont tracées dans le journal.
+Les droits sont vérifiés côté serveur à chaque action. « Rester connecté » (coché par défaut à la connexion) garde la session 30 jours depuis la dernière visite, sinon 12 h ; changer de mot de passe déconnecte partout. Un compte désactivé perd immédiatement ses sessions. Le dernier admin ne peut être ni désactivé ni rétrogradé. Après 5 échecs de connexion, le compte est bloqué 15 minutes. Toutes les actions sont tracées dans le journal.
 
 ## Déploiement
 
@@ -42,7 +42,7 @@ Chaque récupération Diyanet conserve, en plus des six horaires, la date hégir
 
 Sur la page d'un appareil :
 - **Horloge** : date hégirienne et phase de la lune (calculée dans le navigateur, sans image externe).
-- **En-tête « ciel »** : dégradé selon l'heure (aube, jour, crépuscule, nuit étoilée), arc du soleil entre les horaires avec le soleil ou la lune en direct, heure actuelle et compte à rebours.
+- **En-tête « ciel »** : dégradé selon l'heure (aube, jour, crépuscule, nuit étoilée), arc du soleil entre les horaires avec le soleil ou la lune en direct, heure actuelle et compte à rebours. Le contour du compte à rebours fait le tour du bloc entre l'ezan précédent et le suivant (pendant le Ramazan : le jeûne, puis la nuit jusqu'à la fin du sahur) ; il est blanc, orange à 45 min de l'échéance, rouge à 10 min.
 - **Calendrier hégirien** (replié à l'arrivée sur la page, les puces de l'en-tête l'ouvrent) : grille du mois, lune de chaque jour, jours saints de l'année.
 - **Puces des jours saints** : Kandil du soir (Regaip, Miraç, Berat, Kadir, Mevlid), Bayram, arife, Ramazan, et à venir (prochaine nuit sainte, début du Ramazan, compte à rebours jusqu'au Bayram). Les dates au-delà de la semaine Diyanet sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet, et marquées « date estimée ».
 - **Ramazan** : le compte à rebours vise l'iftar (« İftar · 17:08 », avec la durée du jeûne du jour), puis la fin du sahur (« İmsak · 06:58 »).
@@ -51,6 +51,16 @@ Sur la page d'un appareil :
 - **Salâ de Kandil** (catégorie MP3 « Salâ de Kandil », désactivée par défaut sur chaque Raspi) : salâ avant le Yatsı les soirs de Kandil. Nécessite l'agent Raspi 2.0.5. Le son d'iftar a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
 
 Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
+
+## Appli sur téléphone et ordinateur
+
+Le site s'installe comme une appli : icône sur l'écran d'accueil, ouverture en plein écran, page « Pas de connexion » quand le réseau manque.
+
+- **Android** (Chrome, Edge, Samsung Internet) : bouton « Installer » dans le bandeau ou l'icône 📲 de l'en-tête, sinon menu ⋮ → « Installer l'application ».
+- **iPhone, iPad** (Safari) : Partager → « Sur l'écran d'accueil » → « Ajouter ». L'icône 📲 de l'en-tête affiche ce mode d'emploi. Le bandeau vert passe sous la barre d'état, et le contenu évite l'encoche.
+- **Ordinateur** (Chrome, Edge) : icône d'installation dans la barre d'adresse, ou icône 📲 de l'en-tête.
+
+Fichiers : manifeste `/manifest.webmanifest` et service worker `/sw.js` (routes Flask dans `app.py`, gabarits `templates/sw.js` et `templates/offline.html`), icônes `public/static/icon-*.png` et `apple-touch-icon.png`. Le service worker ne met en cache que la page hors ligne : en ligne, tout vient du serveur. Sa version suit le commit déployé, donc chaque déploiement est pris en compte.
 
 ## Mise à jour des Raspis depuis GitHub
 
