@@ -12,12 +12,12 @@
 {% for c in cities %}
 <section class="card city" id="city-{{ c.id }}">
   <div class="head">
-    <h2>{{ c.name | cap }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
+    <h2>{{ c | cityname }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
     <div class="city-meta">
       <span class="badge">{{ c.devices }} appareil{{ 's' if c.devices != 1 }}</span>
       {% if c.last_fetch_status %}<span class="badge {{ 'bad' if c.last_fetch_status.startswith('échec') else 'ok' }}" title="{{ c.last_fetch_status }}">{{ c.last_fetch_status }}</span>{% endif %}
       {% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline"
-            onsubmit="return confirm('Supprimer {{ c.name | cap }} ?')">
+            onsubmit="return confirm('Supprimer {{ c | cityname }} ?')">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}
     </div>
   </div>
@@ -31,9 +31,15 @@
       <span class="link-like">modifier</span>
     </summary>
     <div class="geo-forms">
+      <form method="post" action="{{ url_for('web.city_rename', city_id=c.id) }}" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Nom affiché <input name="display_name" value="{{ c.display_name or '' }}" placeholder="{{ c.name | cap }}" maxlength="80"
+               title="Avec les accents, ex. Châteaudun. Vide : nom saisi à la création."></label>
+        <button class="secondary">Enregistrer le nom</button>
+      </form>
       <form method="post" action="{{ url_for('web.city_coords', city_id=c.id) }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="auto">
-        <label>Rechercher <input name="query" value="{{ c.name | cap }}"></label>
+        <label>Rechercher <input name="query" value="{{ c | cityname }}"></label>
         <button class="secondary">📍 Localiser automatiquement</button>
       </form>
       <form method="post" action="{{ url_for('web.city_coords', city_id=c.id) }}" class="row">

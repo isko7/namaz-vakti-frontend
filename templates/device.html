@@ -1,43 +1,49 @@
 {% extends "base.html" %}
 {% from "_times.html" import week_table %}
 {% block title %}{{ device.name }}{% endblock %}
-{% block content %}
+{% block hero %}
 {% set s = st.status %}
 {% if today %}<script type="application/json" id="today-data">{{ today | tojson }}</script>{% endif %}
-{# ------------------------------------------------------------------ En-tête « ciel » #}
+{# ------------------------------------------------------------------ En-tête « ciel »
+   Pleine largeur juste sous le bandeau ; son contenu reste aligné sur les cartes et le bas se fond dans la page. #}
 <section class="hero" id="hero">
   <svg class="hero-sky" id="hero-sky" aria-hidden="true"></svg>
-  <div class="hero-info">
-    <div class="hero-titlebar">
-      <h1 class="hero-title">{{ device.name }}{% if city %}<span class="hero-city">{{ city.name | cap }}</span>{% endif %}</h1>
-      <div class="hero-badges">
-        {% if device.revoked %}<span class="pill bad">jeton révoqué</span>{% endif %}
-        {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>jamais connectée</span>
-        {% elif st.online %}<span class="pill"><span class="dot ok live"></span>en ligne</span>
-        {% else %}<span class="pill"><span class="dot bad"></span>hors ligne</span>{% endif %}
-        {% if not st.never_seen and not st.synced %}<span class="pill">synchro en attente</span>{% endif %}
+  <div class="hero-inner">
+    <div class="hero-info">
+      <div class="hero-titlebar">
+        <h1 class="hero-title">{{ device.name }}{% if city %}<span class="hero-city">{{ city | cityname }}</span>{% endif %}</h1>
+        <div class="hero-badges">
+          {% if device.revoked %}<span class="pill bad">jeton révoqué</span>{% endif %}
+          {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>jamais connectée</span>
+          {% elif st.online %}<span class="pill"><span class="dot ok live"></span>en ligne</span>
+          {% else %}<span class="pill"><span class="dot bad"></span>hors ligne</span>{% endif %}
+          {% if not st.never_seen and not st.synced %}<span class="pill">synchro en attente</span>{% endif %}
+        </div>
+      </div>
+      <div class="hero-date"><span id="hero-date">&nbsp;</span><span class="hero-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></span></div>
+      <div class="hero-chips" id="hero-chips"></div>
+      <div class="hero-tiles">
+        <div class="tile tile-clock">
+          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Heure actuelle</div>
+          <div class="tile-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
+          <div class="tile-sub" id="hero-now">&nbsp;</div>
+        </div>
+        {% if today %}
+        <div class="tile tile-count" id="countdown">
+          <svg class="tile-ring" aria-hidden="true"><path class="ring-bar"/></svg>
+          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg> <span id="cd-label">Prochain ezan</span></div>
+          <div class="tile-time" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
+          <div class="tile-sub" id="cd-sub">&nbsp;</div>
+        </div>
+        {% endif %}
       </div>
     </div>
-    <div class="hero-date"><span id="hero-date">&nbsp;</span><span class="hero-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></span></div>
-    <div class="hero-chips" id="hero-chips"></div>
-    <div class="hero-tiles">
-      <div class="tile tile-clock">
-        <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Heure actuelle</div>
-        <div class="tile-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
-        <div class="tile-sub" id="hero-now">&nbsp;</div>
-      </div>
-      {% if today %}
-      <div class="tile tile-count" id="countdown">
-        <svg class="tile-ring" aria-hidden="true"><path class="ring-bar"/></svg>
-        <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg> <span id="cd-label">Prochain ezan</span></div>
-        <div class="tile-time" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
-        <div class="tile-sub" id="cd-sub">&nbsp;</div>
-      </div>
-      {% endif %}
-    </div>
+    {% if today %}<div class="hero-arc" id="hero-arc" aria-hidden="true"></div>{% endif %}
   </div>
-  {% if today %}<div class="hero-arc" id="hero-arc" aria-hidden="true"></div>{% endif %}
 </section>
+{% endblock %}
+{% block content %}
+{% set s = st.status %}
 
 {% if city %}
 <section class="card" id="horaires">
@@ -240,7 +246,7 @@
       <label>Nom <input name="name" value="{{ device.name }}" required></label>
       <label>Ville
         <select name="city_id"><option value="">— aucune —</option>
-          {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c.name | cap }}</option>{% endfor %}
+          {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c | cityname }}</option>{% endfor %}
         </select>
       </label>
       <button>Enregistrer</button>

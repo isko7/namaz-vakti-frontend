@@ -363,9 +363,14 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .moon-svg .moon-dark { fill:#33404d; } .moon-svg .moon-lit { fill:#f6ecc0; }
 
 /* ------------------------------------------------------------ en-tête « ciel » (page appareil) */
-.hero { position:relative; overflow:hidden; border-radius:20px; color:#fff; margin-bottom:18px; min-height:300px;
-        display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); background:#16244a;
-        box-shadow:0 10px 30px rgba(10,20,50,.25); isolation:isolate; }
+/* Pleine largeur sous le bandeau : plus de « carte », le bas du ciel se fond dans le fond de la page. */
+.hero { --hero-fade:88px; position:relative; overflow:hidden; color:#fff; background:#16244a; isolation:isolate;
+        padding-bottom:var(--hero-fade); }
+.hero::after { content:""; position:absolute; left:0; right:0; bottom:0; height:var(--hero-fade); z-index:-1; pointer-events:none;
+               background:linear-gradient(to bottom, transparent, var(--bg)); }
+.hero + main { padding-top:6px; }
+.hero-inner { max-width:1200px; margin:0 auto; min-height:300px; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr);
+              padding:10px max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .hero-sky { position:absolute; inset:0; width:100%; height:100%; z-index:-1; display:block; }
 .hero-info { padding:22px 24px; display:flex; flex-direction:column; gap:10px; min-width:0; }
 .hero-arc { min-height:300px; }
@@ -523,7 +528,8 @@ dialog.ios-install li { margin:.5em 0; }
   .alert-switch { margin-left:0; flex-basis:100%; }
   .fold-sub { flex-basis:100%; padding-left:23px; font-size:.88rem; font-weight:500; }
   .fold-sub:not(:empty)::before { content:none; }
-  .hero { grid-template-columns:1fr; min-height:0; border-radius:16px; }
+  .hero { --hero-fade:60px; }
+  .hero-inner { grid-template-columns:1fr; min-height:0; padding:0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left)); }
   /* bas plus généreux : le dessin du soleil ne colle plus aux deux blocs */
   .hero-info { padding:16px 16px 18px; gap:8px; }
   .hero-arc { min-height:190px; }

@@ -88,6 +88,9 @@ def event_label(value):
 def cap(value):
     """Majuscule au début de chaque mot (« saint-denis » → « Saint-Denis »), sans toucher au reste."""
     return re.sub(r"(^|[\s\-'’])(\w)", lambda m: m.group(1) + m.group(2).upper(), str(value or ""))
+
+
+city_label = diyanet.city_label   # nom affiché d'une ville (« Châteaudun »), filtre « cityname »
 DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
 
 
@@ -222,7 +225,7 @@ def device_detail(device_id):
            WHERE c.device_id = %s ORDER BY c.created_at DESC LIMIT 20""",
         (device_id,),
     )
-    city = db.query("SELECT id, name FROM cities WHERE id = %s", (device["city_id"],), one=True) if device["city_id"] else None
+    city = db.query("SELECT id, name, display_name FROM cities WHERE id = %s", (device["city_id"],), one=True) if device["city_id"] else None
     ctx = dict(device=device, st=status, files=files, present=present, playlists=playlists,
                commands=commands, command_labels=COMMAND_LABELS, city=city,
                labels=manifest.CATEGORY_LABELS,
@@ -821,11 +824,14 @@ def city_new():
         db.audit("city_added", details={"name": name, "diyanet_id": diyanet_id})
         try:
             lat, lon, label = geo.geocode(name)
-            db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, row["id"]))
+            official = geo.official_name(name, geo.name_from_label(label))
+            db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s, display_name = %s WHERE id = %s",
+                       (lat, lon, label, official, row["id"]))
             where = f" Localisée : {label}."
         except geo.GeoError:
             where = " Coordonnées introuvables : saisis-les sur la ville pour la Kıble."
-        flash(f"{cap(name)} ajoutée.{where} Clique sur « Mettre à jour » pour récupérer ses horaires.")
+        shown = city_label(db.query("SELECT name, display_name FROM cities WHERE id = %s", (row["id"],), one=True))
+        flash(f"{shown} ajoutée.{where} Clique sur « Mettre à jour » pour récupérer ses horaires.")
     return redirect(url_for("web.cities"))
 
 
@@ -841,8 +847,12 @@ def city_coords(city_id):
         try:
             lat, lon, label = geo.geocode(request.form.get("query") or city["name"])
         except geo.GeoError as e:
-            flash(f"{cap(city['name'])} : {e}", "error")
+            flash(f"{city_label(city)} : {e}", "error")
             return back
+        official = geo.official_name(city["name"], geo.name_from_label(label))
+        if official and not city["display_name"]:
+            db.execute("UPDATE cities SET display_name = %s WHERE id = %s", (official, city_id))
+            city = {**city, "display_name": official}
     else:
         try:
             lat = float(request.form.get("lat", "").replace(",", "."))
@@ -856,8 +866,22 @@ def city_coords(city_id):
         label = "saisie manuelle"
     db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city_id))
     db.audit("city_coords", details={"city_id": city_id, "lat": lat, "lon": lon, "label": label})
-    flash(f"{cap(city['name'])} : coordonnées enregistrées ({lat:.4f}, {lon:.4f}) — {label}.")
+    flash(f"{city_label(city)} : coordonnées enregistrées ({lat:.4f}, {lon:.4f}) — {label}.")
     return back
+
+
+@bp.post("/admin/cities/<int:city_id>/name")
+@admin_required
+def city_rename(city_id):
+    """Nom affiché d'une ville, avec ses accents (« Châteaudun »). Vide : le nom saisi, avec majuscules."""
+    city = db.query("SELECT * FROM cities WHERE id = %s", (city_id,), one=True)
+    if city is None:
+        abort(404)
+    shown = " ".join(request.form.get("display_name", "").split())[:80] or None
+    db.execute("UPDATE cities SET display_name = %s WHERE id = %s", (shown, city_id))
+    db.audit("city_renamed", details={"city_id": city_id, "display_name": shown})
+    flash(f"Nom affiché : {city_label({**city, 'display_name': shown})}.")
+    return redirect(url_for("web.cities", _anchor=f"city-{city_id}"))
 
 
 @bp.post("/admin/cities/<int:city_id>/delete")
@@ -877,7 +901,7 @@ def cities_refresh():
     report = diyanet.refresh_all()
     db.audit("prayer_times_refresh", details=report)
     for city, status in report.items():
-        flash(f"{cap(city)} : {status}", "error" if status.startswith("échec") else "info")
+        flash(f"{city} : {status}", "error" if status.startswith("échec") else "info")
     if not report:
         flash("Aucune ville configurée.", "error")
     return redirect(url_for("web.cities"))

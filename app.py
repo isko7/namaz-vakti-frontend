@@ -52,6 +52,7 @@ def inject():
 
 
 app.add_template_filter(web.cap, "cap")
+app.add_template_filter(web.city_label, "cityname")
 app.add_template_filter(web.category_name, "catname")
 app.add_template_filter(web.event_label, "event")
 

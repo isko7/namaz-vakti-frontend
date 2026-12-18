@@ -69,6 +69,7 @@
   </div>
 </header>
 <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+{% block hero %}{% endblock %}
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
