@@ -21,9 +21,10 @@
     <div class="stat-sub ellipsis" {% if s.next_event and s.next_event.file %}title="♪ {{ s.next_event.file }}"{% endif %}>{% if s.next_event %}{{ s.next_event.event | event }}{% if s.next_event.file %} · ♪ {{ s.next_event.file }}{% endif %}{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Température</div>
+    <div class="stat-label">Température · alimentation</div>
     <div class="stat-value {{ 'bad-text' if temp and temp >= 80 else ('warn-text' if temp and temp >= 70 else '') }}">{{ (temp ~ ' °C') if temp else '—' }}</div>
-    <div class="stat-sub">{% if temp %}{{ 'trop chaud' if temp >= 80 else ('chaud' if temp >= 70 else 'normale') }}{% endif %}</div>
+    <div class="stat-sub">{% if temp %}{{ 'trop chaud' if temp >= 80 else ('chaud' if temp >= 70 else 'normale') }}{% endif %}
+      {%- if st.power %}{{ ' · ' if temp }}<span class="{{ {'bad': 'bad-text', 'warn': 'warn-text'}.get(st.power.level, '') }}" title="vcgencmd get_throttled = {{ st.power.raw }}">{{ st.power.text }}</span>{% endif %}</div>
   </div>
   <div class="stat">
     <div class="stat-label">Disque libre</div>
@@ -36,6 +37,8 @@
     <div class="stat-sub">{% if is_admin() and st.report.ip %}IP {{ st.report.ip }}{% endif %}</div>
   </div>
 </div>
+{% if st.power and st.power.under_voltage %}<p class="flash error">⚠ La Raspi manque de courant ({{ st.power.text }}) : le son peut grésiller et la Raspi devenir instable.
+  Utilise une alimentation suffisante (officielle 5,1 V) et branche le haut-parleur sur un chargeur USB séparé plutôt que sur la Raspi.</p>{% endif %}
 {% if s.times_stale %}<p class="flash error">La Raspi utilise des horaires périmés : elle n'a pas reçu de mise à jour depuis plus d'une semaine.</p>{% endif %}
 {% if s.errors %}
 <details class="fold errors-box">
