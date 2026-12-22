@@ -30,6 +30,24 @@ AGENT_PATH_RE = re.compile(r"^agent/namaz-vakti-[A-Za-z0-9._-]+\.py$")
 
 # --------------------------------------------------------------------------- helpers
 
+def power_state(throttled):
+    """Alimentation de la Raspi d'après `vcgencmd get_throttled` (agent >= 2.0.6) ; None si inconnue.
+    Bits 0 / 16 : sous-tension maintenant / depuis le démarrage ; 1-3 / 17-19 : fréquence bridée, ralentie, trop chaude."""
+    try:
+        t = int(throttled)
+    except (TypeError, ValueError):
+        return None
+    if t & 0x1:
+        level, text = "bad", "sous-tension en ce moment"
+    elif t & 0x10000:
+        level, text = "warn", "sous-tension depuis le démarrage"
+    elif t & 0xE000E:
+        level, text = "warn", "Raspi bridée (chaleur)"
+    else:
+        level, text = "ok", "alimentation OK"
+    return {"level": level, "text": text, "under_voltage": bool(t & 0x10001), "raw": f"0x{t:x}"}
+
+
 def device_status(device):
     """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu de la Raspi."""
     now = datetime.now(timezone.utc)
@@ -43,6 +61,7 @@ def device_status(device):
         "synced": report.get("manifest_hash") == current_hash,
         "report": report,
         "status": report.get("status") or {},
+        "power": power_state((report.get("status") or {}).get("throttled")),
     }
 
 
