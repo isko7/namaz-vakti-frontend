@@ -51,8 +51,6 @@ JS_MESSAGES = {
     "Ce soir : {name}": ("Bu gece: {name}", "Tonight: {name}", "Esta noche: {name}", "Heute Abend: {name}", "الليلة: {name}"),
     "Bayramınız mübarek olsun": ("Bayramınız mübarek olsun", "Eid Mubarak", "Eid Mubarak", "Eid Mubarak", "عيد مبارك"),
     "Hayırlı Ramazanlar": ("Hayırlı Ramazanlar", "Ramadan Mubarak", "Ramadán Mubarak", "Ramadan Mubarak", "رمضان مبارك"),
-    "Prochain jour saint : {name} {when}": ("Sıradaki mübarek gün: {name}, {when}", "Next holy day: {name} {when}",
-                                            "Próximo día sagrado: {name} {when}", "Nächster Festtag: {name} {when}", "المناسبة القادمة: {name} {when}"),
     "prochain : {name} {when}": ("sıradaki: {name}, {when}", "next: {name} {when}", "próximo: {name} {when}", "nächster: {name} {when}", "القادم: {name} {when}"),
     "{name} (le soir)": ("{name} (akşam)", "{name} (evening)", "{name} (por la noche)", "{name} (abends)", "{name} (مساءً)"),
     "(le soir)": ("(akşam)", "(evening)", "(por la noche)", "(abends)", "(مساءً)"),
