@@ -57,6 +57,8 @@ const fmtTime = (ms) => new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, hour: "
 const dateFr = (iso, opts = { weekday: "long", day: "numeric", month: "long" }) =>
   new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", ...opts }).format(new Date(wall(iso) * 1000));
 const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const WEEK = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+const dateShort = (iso) => `${capFirst(t(WEEK[(weekday(iso) + 6) % 7]))} ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;   // « Mer. 23/12/26 »
 const dayOf = (iso) => days.find((d) => d.date === iso);
 const at = (iso, prayer) => { const d = dayOf(iso); return d && d.times[prayer] ? wall(iso, d.times[prayer]) : null; };
 const el = (name, attrs = {}, parent) => {
@@ -173,7 +175,8 @@ function renderHeader() {
     else items.push(["info", `✧ ${evName(e.name)}`]);
   }
   const next = upcomingCache.find((u) => u.i > 0);
-  if (next) items.push(["soft", t("Prochain jour saint : {name} {when}", { name: evName(next.name), when: inDays(next.i) }) + (next.exact ? "" : "\u00a0≈")]);
+  // « Miraç Kandili - Lun. 04/01/27 ». Le détail (nombre de jours, date estimée) est dans le calendrier hégirien.
+  if (next) items.push(["soft", `${evName(next.name)} - ${nb(dateShort(next.iso))}`]);
   chips.innerHTML = items.slice(0, 3).map(([cls, text]) => `<button type="button" class="chip ${cls}" data-open-cal>${text}</button>`).join("");
   chips.querySelectorAll("[data-open-cal]").forEach((b) => b.addEventListener("click", () => {
     const cal = document.getElementById("hijri-cal");
@@ -604,7 +607,7 @@ function renderCalendar() {
   document.getElementById("hijri-today").hidden = list.some((d) => d.iso === today);
   const g0 = dateFr(list[0].iso, { day: "numeric", month: "long" }), g1 = dateFr(list[list.length - 1].iso, { day: "numeric", month: "long", year: "numeric" });
   calGreg.textContent = `${g0} – ${g1}${list.some((d) => !d.exact) ? " · ≈" : ""}`;
-  const head = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map((d, i) => `<div class="hc-head${i === 4 ? " fri" : ""}">${t(d)}</div>`).join("");
+  const head = WEEK.map((d, i) => `<div class="hc-head${i === 4 ? " fri" : ""}">${t(d)}</div>`).join("");
   const lead = (weekday(list[0].iso) + 6) % 7;
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push('<div class="hc-cell empty"></div>');
