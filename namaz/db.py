@@ -1,6 +1,8 @@
 """Accès Postgres : une connexion par requête (adapté au serverless Vercel + Neon pooler)."""
+import hashlib
 import json
 import os
+import re
 
 import psycopg
 from flask import g
@@ -19,6 +21,7 @@ def connect():
     return psycopg.connect(database_url(), row_factory=dict_row)
 
 
+SCHEMA_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema.sql")
 _schema_checked = False
 
 
@@ -27,8 +30,8 @@ def get_db():
     if "db" not in g:
         g.db = connect()
         if not _schema_checked:
-            # Une fois par instance (démarrage à froid) : schema.sql est idempotent,
-            # les nouvelles colonnes s'ajoutent donc sans relancer init-db.
+            # Une fois par instance (démarrage à froid) : si schema.sql a changé, il est appliqué
+            # (il est idempotent). Les nouvelles colonnes s'ajoutent donc sans relancer init-db.
             init_schema(g.db)
             _schema_checked = True
     return g.db
@@ -84,14 +87,34 @@ def audit(action, device_id=None, details=None, user=None):
     )
 
 
-def init_schema(conn):
-    """Applique schema.sql. Une seule instance à la fois : au démarrage à froid, plusieurs requêtes arrivent souvent
-    ensemble et deux exécutions en parallèle se bloqueraient l'une l'autre (« deadlock detected »)."""
-    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema.sql")
-    conn.execute("SELECT pg_advisory_xact_lock(1448)")
-    with open(path, encoding="utf-8") as f:
-        conn.execute(f.read())
-    conn.commit()   # libère le verrou et les tables tout de suite, sans attendre la fin de la requête
+def _applied_schema(conn):
+    """Empreinte du schema.sql déjà appliqué à cette base (None : jamais, ou avant que l'empreinte existe)."""
+    if conn.execute("SELECT to_regclass('schema_version') AS tbl").fetchone()["tbl"] is None:
+        return None
+    row = conn.execute("SELECT sha256 FROM schema_version").fetchone()
+    return row["sha256"] if row else None
+
+
+def init_schema(conn, force=False):
+    """Applique schema.sql s'il a changé depuis la dernière fois (force=True : dans tous les cas).
+
+    Appliqué en un bloc à chaque démarrage à froid, il verrouillait toutes les tables ensemble et se bloquait parfois avec
+    la synchro d'une Raspi (« deadlock detected », erreur 500). Il est maintenant appliqué une instruction à la fois, sur une
+    connexion à part : jamais deux tables verrouillées en même temps, donc aucun blocage mutuel possible."""
+    with open(SCHEMA_FILE, encoding="utf-8") as f:
+        sql = f.read()
+    version = hashlib.sha256(sql.encode()).hexdigest()
+    if not force and _applied_schema(conn) == version:
+        return
+    conn.execute("SELECT pg_advisory_xact_lock(1448)")   # une seule instance à la fois, jusqu'au commit
+    if force or _applied_schema(conn) != version:        # sinon : une autre instance vient de le faire
+        with psycopg.connect(database_url(), autocommit=True) as ddl:
+            for statement in re.sub(r"--.*", "", sql).split(";"):
+                if statement.strip():
+                    ddl.execute(statement)
+        conn.execute("""INSERT INTO schema_version (id, sha256) VALUES (1, %s)
+                        ON CONFLICT (id) DO UPDATE SET sha256 = EXCLUDED.sha256, applied_at = now()""", (version,))
+    conn.commit()
     # Villes déjà localisées : leur nom officiel (accents) est dans le libellé du géocodage.
     from . import geo
     for c in conn.execute("SELECT id, name, geo_label FROM cities WHERE display_name IS NULL AND geo_label IS NOT NULL").fetchall():
