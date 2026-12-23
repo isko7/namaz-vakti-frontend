@@ -1,27 +1,23 @@
 {% extends "base.html" %}
 {% block title %}{{ t("Bibliothèque MP3") }}{% endblock %}
-{# Ajout de MP3 : liste de catégories, ou catégorie fixe (section « Ezan duası »). Envoi direct vers Blob en production. #}
-{% macro upload_form(cats) %}
-  {% if backend == 'unconfigured' %}<p class="flash error">{{ th("Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.") }}</p>
-  {% else %}
-  <form class="row audio-upload" {% if backend == 'local' %}method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data"{% endif %}>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if cats | length == 1 %}<input type="hidden" name="category" value="{{ cats[0] }}">
-    {% else %}<select name="category" required aria-label="{{ t("Catégorie") }}">{% for c in cats %}<option value="{{ c }}">{{ t(labels[c]) }}</option>{% endfor %}</select>{% endif %}
-    <input type="file" name="file" accept=".mp3,audio/mpeg" {{ 'multiple' if backend == 'vercel' }} required>
-    <button>{{ t("Envoyer") }}</button>
-  </form>
-  <div class="upload-progress"></div>
-  {% if backend == 'local' %}<p class="muted">{{ t("Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).") }}</p>{% endif %}
-  {% endif %}
-{% endmacro %}
 {% block content %}
 <h1>{{ t("Bibliothèque MP3") }}</h1>
 <div id="trim-config" hidden data-backend="{{ backend }}" data-token-url="{{ url_for('web.blob_token') }}"
      data-register-url="{{ url_for('web.audio_register') }}" data-local-upload-url="{{ url_for('web.audio_upload_local') }}"></div>
 <section class="card">
   <h2>{{ t("Ajouter un MP3") }}</h2>
-  {{ upload_form(upload_categories) }}
+  {% if backend == 'unconfigured' %}<p class="flash error">{{ th("Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.") }}</p>
+  {% else %}
+  {# En production, envoi direct vers Blob (script en bas de page). #}
+  <form class="row" id="audio-upload" {% if backend == 'local' %}method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="category" required aria-label="{{ t("Catégorie") }}">{% for c in upload_categories %}<option value="{{ c }}">{{ t(labels[c]) }}</option>{% endfor %}</select>
+    <input type="file" name="file" accept=".mp3,audio/mpeg" {{ 'multiple' if backend == 'vercel' }} required>
+    <button>{{ t("Envoyer") }}</button>
+  </form>
+  <div id="upload-progress"></div>
+  {% if backend == 'local' %}<p class="muted">{{ t("Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).") }}</p>{% endif %}
+  {% endif %}
   <p class="muted">{{ t("Un fichier du même nom dans la même catégorie remplace l'ancien : les Raspis téléchargeront la nouvelle version.") }}</p>
 </section>
 
@@ -36,14 +32,7 @@
 
 {% for c in categories %}
 <section class="card" id="mp3-{{ c }}">
-  {% if c == 'dua' %}
-  {# Section dédiée : la dua récitée après l'ezan, avec son propre ajout de MP3. #}
-  <h2>{{ t("Ezan duası") }}</h2>
-  <p class="muted">{{ t("La dua lue juste après chaque ezan, sur toutes les Raspis. Elle n'est pas jouée après les oiseaux ni après les alertes, et n'apparaît pas dans le calendrier. S'il y a plusieurs MP3 actifs, l'un d'eux est tiré au hasard.") }}</p>
-  {{ upload_form(['dua']) }}
-  {% else %}
   <h2>{{ t(labels[c]) }} <span class="muted">({{ c | catname }})</span></h2>
-  {% endif %}
   {% if c in retired %}<p class="muted">{{ t("Cette catégorie n'est plus utilisée : les Raspis ne reçoivent plus ces fichiers. Tu peux les supprimer.") }}</p>{% endif %}
   <table class="compact">
     <thead><tr><th>{{ t("Fichier") }}</th><th>{{ t("Taille") }}</th><th>SHA-256</th><th>{{ t("Ajouté") }}</th><th></th></tr></thead>
@@ -84,11 +73,15 @@
 {% if backend != 'unconfigured' %}<script type="module" src="{{ url_for('static', filename='trim-ui.js') }}"></script>{% endif %}{% if backend == 'vercel' %}
 <script type="module">
   import { uploadToBlob } from "{{ url_for('static', filename='upload.js') }}";
-  document.querySelectorAll("form.audio-upload").forEach((form) => form.addEventListener("submit", async (e) => {
+  const form = document.getElementById("audio-upload");
+  const out = document.getElementById("upload-progress");
+  const button = form.querySelector("button");
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const out = form.nextElementSibling;
     const category = form.category.value;
-    form.querySelector("button").disabled = true;
+    let failed = false;
+    button.disabled = true;
+    out.replaceChildren();
     for (const file of form.file.files) {
       const line = document.createElement("div");
       out.appendChild(line);
@@ -99,11 +92,13 @@
           onStatus: (msg) => { line.textContent = `${file.name} : ${msg}`; },
         });
       } catch (err) {
+        failed = true;
         line.textContent = t("{name} : échec — {err}", { name: file.name, err: err.message });
         line.className = "flash error";
       }
     }
-    location.reload();
-  }));
+    if (failed) button.disabled = false;   // sans recharger : le message reste lisible, et on peut réessayer
+    else location.reload();
+  });
 </script>
 {% endif %}{% endblock %}

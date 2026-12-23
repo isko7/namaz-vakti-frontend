@@ -62,7 +62,7 @@ Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/t
 
 ## Ezan duası et alertes
 
-- **Ezan duası** (catégorie MP3 `dua`) : dua lue juste après chaque ezan, y compris un ezan choisi pour un créneau, mais jamais après les oiseaux ni les alertes. Les MP3 s'ajoutent dans leur propre section de la page **MP3**. S'il y en a plusieurs, la Raspi en tire un au hasard : il n'y a rien à choisir, et le calendrier ne les affiche pas. Sur la page d'un appareil, la lecture se coupe pour toute la Raspi, ou fichier par fichier. Nécessite l'agent Raspi 2.0.7 (les versions précédentes l'ignorent).
+- **Ezan duası** (catégorie MP3 `dua`) : dua lue juste après chaque ezan, y compris un ezan choisi pour un créneau, mais jamais après les oiseaux ni les alertes. Les MP3 s'ajoutent comme les autres sur la page **MP3** (catégorie « Dua après chaque ezan »). S'il y en a plusieurs, la Raspi en tire un au hasard : il n'y a rien à choisir, et le calendrier ne les affiche pas. Sur la page d'un appareil, la lecture se coupe pour toute la Raspi, ou fichier par fichier. Nécessite l'agent Raspi 2.0.7 (les versions précédentes l'ignorent).
 - **Alertes 45 et 10 min** : jouées avant chaque ezan et, depuis l'agent 2.0.7, avant le lever du soleil (oiseaux). Les deux interrupteurs de la page d'un appareil valent pour tous les horaires.
 
 ## Langues
