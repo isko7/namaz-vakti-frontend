@@ -1,5 +1,6 @@
 -- Namaz Vakti - schéma Postgres (Neon).
 -- Idempotent : peut être relancé sans casser l'existant (python manage.py init-db).
+-- db.init_schema applique les instructions une par une : pas de point-virgule dans un texte, ni de bloc « $$ ».
 
 CREATE TABLE IF NOT EXISTS users (
     id                    SERIAL PRIMARY KEY,
@@ -122,7 +123,7 @@ UPDATE commands SET status = 'cancelled', result = 'fonction supprimée' WHERE t
 
 -- v6 : nouvelles catégories de MP3 (son d'iftar pendant le Ramazan, salâ des soirs de Kandil).
 -- v9 : ezan duası, lue juste après chaque ezan. (Toute nouvelle catégorie s'ajoute dans cette même liste :
--- la contrainte est recréée à chaque démarrage et doit accepter tous les MP3 déjà enregistrés.)
+-- la contrainte est recréée à chaque application de ce fichier et doit accepter tous les MP3 déjà enregistrés.)
 ALTER TABLE audio_files DROP CONSTRAINT IF EXISTS audio_files_category_check;
 ALTER TABLE audio_files ADD CONSTRAINT audio_files_category_check
     CHECK (category IN ('sabah', 'aksam', 'ezan', 'dua', 'bird', 'alert10', 'alert45', 'iftar', 'sala'));
@@ -135,3 +136,10 @@ ALTER TABLE cities ADD COLUMN IF NOT EXISTS geo_label TEXT;
 -- v8 : nom officiel des villes, avec accents et majuscules (« Châteaudun », « Vendôme ») : repris du géocodage
 -- quand il correspond au nom saisi, ou corrigé à la main sur la page Villes. Vide : nom saisi, en majuscules.
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS display_name TEXT;
+
+-- v10 : empreinte de ce fichier, enregistrée par db.init_schema : il n'est réappliqué que s'il change.
+CREATE TABLE IF NOT EXISTS schema_version (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    sha256      TEXT NOT NULL,
+    applied_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

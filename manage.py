@@ -19,7 +19,7 @@ def main(argv):
     cmd, args = argv[0], argv[1:]
     with app.app_context():
         if cmd == "init-db":
-            db.init_schema(db.get_db())
+            db.init_schema(db.get_db(), force=True)
             print("Schéma à jour.")
         elif cmd == "create-admin" and len(args) == 1:
             password = getpass.getpass("Mot de passe : ")
