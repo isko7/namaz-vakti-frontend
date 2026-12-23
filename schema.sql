@@ -121,9 +121,11 @@ CREATE TABLE IF NOT EXISTS device_schedule (
 UPDATE commands SET status = 'cancelled', result = 'fonction supprimée' WHERE type = 'play_next' AND status = 'pending';
 
 -- v6 : nouvelles catégories de MP3 (son d'iftar pendant le Ramazan, salâ des soirs de Kandil).
+-- v9 : ezan duası, lue juste après chaque ezan. (Toute nouvelle catégorie s'ajoute dans cette même liste :
+-- la contrainte est recréée à chaque démarrage et doit accepter tous les MP3 déjà enregistrés.)
 ALTER TABLE audio_files DROP CONSTRAINT IF EXISTS audio_files_category_check;
 ALTER TABLE audio_files ADD CONSTRAINT audio_files_category_check
-    CHECK (category IN ('sabah', 'aksam', 'ezan', 'bird', 'alert10', 'alert45', 'iftar', 'sala'));
+    CHECK (category IN ('sabah', 'aksam', 'ezan', 'dua', 'bird', 'alert10', 'alert45', 'iftar', 'sala'));
 
 -- v7 : coordonnées des villes (calcul de la Kıble : direction, heure du jour, prochaine date).
 ALTER TABLE cities ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;

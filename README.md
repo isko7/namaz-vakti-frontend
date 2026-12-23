@@ -54,6 +54,23 @@ Sur la page d'un appareil :
 
 Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
 
+## Ezan duası et alertes
+
+- **Ezan duası** (catégorie MP3 `dua`) : dua lue juste après chaque ezan, y compris un ezan choisi pour un créneau, mais jamais après les oiseaux ni les alertes. Les MP3 s'ajoutent dans leur propre section de la page **MP3**. S'il y en a plusieurs, la Raspi en tire un au hasard : il n'y a rien à choisir, et le calendrier ne les affiche pas. Sur la page d'un appareil, la lecture se coupe pour toute la Raspi, ou fichier par fichier. Nécessite l'agent Raspi 2.0.7 (les versions précédentes l'ignorent).
+- **Alertes 45 et 10 min** : jouées avant chaque ezan et, depuis l'agent 2.0.7, avant le lever du soleil (oiseaux). Les deux interrupteurs de la page d'un appareil valent pour tous les horaires.
+
+## Langues
+
+Français (par défaut), turc, anglais, espagnol, allemand et arabe (affiché de droite à gauche). Le bouton du bandeau (« FR ») recharge la page dans la langue choisie, gardée un an dans le cookie `lang` de l'appareil. Sur téléphone, il prend la place du réglage clair/sombre, qui passe dans le menu.
+
+Le texte français écrit dans le code sert de clé : pour en ajouter ou en modifier un, écris `t("…")` dans le gabarit, le Python ou le JavaScript, puis ses cinq traductions dans `namaz/translations.py` (`JS_MESSAGES` pour les textes du navigateur, `MESSAGES` pour les autres). Un texte oublié s'affiche en français. Le mode d'emploi complet est en tête de `namaz/i18n.py`, et cette commande signale les traductions manquantes ou incohérentes :
+
+```bash
+SECRET_KEY=dev python3 -m namaz.i18n
+```
+
+Les noms de fichiers MP3, de villes et d'appareils ne sont pas traduits, ni les logs de la Raspi.
+
 ## Appli sur téléphone et ordinateur
 
 Le site s'installe comme une appli : icône sur l'écran d'accueil, ouverture en plein écran, page « Pas de connexion » quand le réseau manque.
@@ -90,8 +107,9 @@ Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Raspis les t
 { "changed": true,  "manifest_hash": "…", "manifest": {
     "prayer_times": [{ "date": "2026-12-11", "fajr": "06:45", "sunrise": "08:30", "dhuhr": "12:55", "asr": "14:50", "maghrib": "17:05", "isha": "18:40" }],
     "alerts": { "alert10": true, "alert45": true },
+    "after_ezan": { "dua": true },
     "files": [{ "id": 1, "category": "ezan", "name": "x.mp3", "sha256": "…", "size": 123, "url": "https://…blob.vercel-storage.com/…" }],
-    "playlists": { "sabah": [1], "aksam": [], "ezan": [], "bird": [], "alert10": [], "alert45": [] },
+    "playlists": { "sabah": [1], "aksam": [], "ezan": [], "dua": [], "bird": [], "alert10": [], "alert45": [] },
     "commands": [{ "id": "<uuid>", "type": "reboot|restart|play_now", "payload": {}, "created_at": "…" }],
     "agent": { "version": "2.0.1", "url": "…", "sha256": "…" }, "poll_interval": 60, … } }
 ```

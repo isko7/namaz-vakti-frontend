@@ -4,45 +4,44 @@
 {% set up = s.uptime or 0 %}
 <div class="stat-grid">
   <div class="stat">
-    <div class="stat-label">Connexion</div>
+    <div class="stat-label">{{ t("Connexion") }}</div>
     <div class="stat-value"><span class="dot {{ 'ok live' if st.online else ('idle' if st.never_seen else 'bad') }}"></span>
-      {{ 'En ligne' if st.online else ('Jamais connectée' if st.never_seen else 'Hors ligne') }}</div>
-    <div class="stat-sub">{% if device.last_seen_at %}Dernier contact <span data-since="{{ device.last_seen_at.isoformat() }}">{{ device.last_seen_at | ago }}</span>{% else %}Aucun contact pour l'instant{% endif %}
-      {% if not st.never_seen %} · {{ 'synchronisée' if st.synced else 'synchro en attente' }}{% endif %}</div>
+      {{ t("En ligne") if st.online else (t("Jamais connectée") if st.never_seen else t("Hors ligne")) }}</div>
+    <div class="stat-sub">{% if device.last_seen_at %}{{ t("Dernier contact") }} <span data-since="{{ device.last_seen_at.isoformat() }}">{{ device.last_seen_at | ago }}</span>{% else %}{{ t("Aucun contact pour l'instant") }}{% endif %}
+      {% if not st.never_seen %} · {{ t("synchronisée") if st.synced else t("synchro en attente") }}{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Dernier ezan joué</div>
+    <div class="stat-label">{{ t("Dernier ezan joué") }}</div>
     <div class="stat-value ellipsis" title="{{ s.last_played.file if s.last_played else '' }}">{{ (s.last_played.file | replace('.mp3', '')) if s.last_played else '—' }}</div>
     <div class="stat-sub">{% if s.last_played %}{{ s.last_played.event | event }} · {{ s.last_played.at | local('%d/%m %H:%M') }}{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Prochain événement</div>
+    <div class="stat-label">{{ t("Prochain événement") }}</div>
     <div class="stat-value">{{ s.next_event.at | local('%H:%M') if s.next_event else '—' }}</div>
-    <div class="stat-sub ellipsis" {% if s.next_event and s.next_event.file %}title="♪ {{ s.next_event.file }}"{% endif %}>{% if s.next_event %}{{ s.next_event.event | event }}{% if s.next_event.file %} · ♪ {{ s.next_event.file }}{% endif %}{% endif %}</div>
+    <div class="stat-sub ellipsis" {% if s.next_event and s.next_event.file %}title="♪ {{ s.next_event.file }}"{% endif %}>{% if s.next_event %}{{ s.next_event.event | event }}{% if s.next_event.file %} · <bdi dir="ltr">♪ {{ s.next_event.file }}</bdi>{% endif %}{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Température · alimentation</div>
-    <div class="stat-value {{ 'bad-text' if temp and temp >= 80 else ('warn-text' if temp and temp >= 70 else '') }}">{{ (temp ~ ' °C') if temp else '—' }}</div>
-    <div class="stat-sub">{% if temp %}{{ 'trop chaud' if temp >= 80 else ('chaud' if temp >= 70 else 'normale') }}{% endif %}
-      {%- if st.power %}{{ ' · ' if temp }}<span class="{{ {'bad': 'bad-text', 'warn': 'warn-text'}.get(st.power.level, '') }}" title="vcgencmd get_throttled = {{ st.power.raw }}">{{ st.power.text }}</span>{% endif %}</div>
+    <div class="stat-label">{{ t("Température · alimentation") }}</div>
+    <div class="stat-value {{ 'bad-text' if temp and temp >= 80 else ('warn-text' if temp and temp >= 70 else '') }}">{% if temp %}<bdi dir="ltr">{{ temp }} °C</bdi>{% else %}—{% endif %}</div>
+    <div class="stat-sub">{% if temp %}{{ t("trop chaud") if temp >= 80 else (t("chaud") if temp >= 70 else t("normale")) }}{% endif %}
+      {%- if st.power %}{{ ' · ' if temp }}<span class="{{ {'bad': 'bad-text', 'warn': 'warn-text'}.get(st.power.level, '') }}" title="vcgencmd get_throttled = {{ st.power.raw }}">{{ t(st.power.text) }}</span>{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Disque libre</div>
+    <div class="stat-label">{{ t("Disque libre") }}</div>
     <div class="stat-value {{ 'bad-text' if s.disk_free and s.disk_free < 200 * 1024 * 1024 else '' }}">{{ s.disk_free | filesize if s.disk_free else '—' }}</div>
-    <div class="stat-sub">{% if up %}Allumée depuis {% if up >= 86400 %}{{ up // 86400 }} j {% endif %}{{ (up % 86400) // 3600 }} h {{ (up % 3600) // 60 }} min{% endif %}</div>
+    <div class="stat-sub">{% if up %}{% if up >= 86400 %}{{ t("Allumée depuis {d} j {h} h {m} min", d=up // 86400, h=(up % 86400) // 3600, m=(up % 3600) // 60) }}{% else %}{{ t("Allumée depuis {h} h {m} min", h=up // 3600, m=(up % 3600) // 60) }}{% endif %}{% endif %}</div>
   </div>
   <div class="stat">
-    <div class="stat-label">Agent</div>
+    <div class="stat-label">{{ t("Agent") }}</div>
     <div class="stat-value">{{ st.report.agent_version or '—' }}</div>
     <div class="stat-sub">{% if is_admin() and st.report.ip %}IP {{ st.report.ip }}{% endif %}</div>
   </div>
 </div>
-{% if st.power and st.power.under_voltage %}<p class="flash error">⚠ La Raspi manque de courant ({{ st.power.text }}) : le son peut grésiller et la Raspi devenir instable.
-  Utilise une alimentation suffisante (officielle 5,1 V) et branche le haut-parleur sur un chargeur USB séparé plutôt que sur la Raspi.</p>{% endif %}
-{% if s.times_stale %}<p class="flash error">La Raspi utilise des horaires périmés : elle n'a pas reçu de mise à jour depuis plus d'une semaine.</p>{% endif %}
+{% if st.power and st.power.under_voltage %}<p class="flash error">⚠ {{ t("La Raspi manque de courant ({state}) : le son peut grésiller et la Raspi devenir instable. Utilise une alimentation suffisante (officielle 5,1 V) et branche le haut-parleur sur un chargeur USB séparé plutôt que sur la Raspi.", state=t(st.power.text)) }}</p>{% endif %}
+{% if s.times_stale %}<p class="flash error">{{ t("La Raspi utilise des horaires périmés : elle n'a pas reçu de mise à jour depuis plus d'une semaine.") }}</p>{% endif %}
 {% if s.errors %}
 <details class="fold errors-box">
-  <summary>⚠ {{ s.errors | length }} erreur{{ 's' if s.errors | length > 1 }} récente{{ 's' if s.errors | length > 1 }}</summary>
-  <ul class="errors">{% for e in s.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  <summary>⚠ {% if s.errors | length > 1 %}{{ t("{n} erreurs récentes", n=s.errors | length) }}{% else %}{{ t("1 erreur récente") }}{% endif %}</summary>
+  <ul class="errors">{% for e in s.errors %}<li>{{ e | known }}</li>{% endfor %}</ul>
 </details>
 {% endif %}

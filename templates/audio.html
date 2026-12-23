@@ -1,90 +1,92 @@
 {% extends "base.html" %}
-{% block title %}Bibliothèque MP3{% endblock %}
+{% block title %}{{ t("Bibliothèque MP3") }}{% endblock %}
+{# Ajout de MP3 : liste de catégories, ou catégorie fixe (section « Ezan duası »). Envoi direct vers Blob en production. #}
+{% macro upload_form(cats) %}
+  {% if backend == 'unconfigured' %}<p class="flash error">{{ th("Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.") }}</p>
+  {% else %}
+  <form class="row audio-upload" {% if backend == 'local' %}method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if cats | length == 1 %}<input type="hidden" name="category" value="{{ cats[0] }}">
+    {% else %}<select name="category" required aria-label="{{ t("Catégorie") }}">{% for c in cats %}<option value="{{ c }}">{{ t(labels[c]) }}</option>{% endfor %}</select>{% endif %}
+    <input type="file" name="file" accept=".mp3,audio/mpeg" {{ 'multiple' if backend == 'vercel' }} required>
+    <button>{{ t("Envoyer") }}</button>
+  </form>
+  <div class="upload-progress"></div>
+  {% if backend == 'local' %}<p class="muted">{{ t("Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).") }}</p>{% endif %}
+  {% endif %}
+{% endmacro %}
 {% block content %}
-<h1>Bibliothèque MP3</h1>
+<h1>{{ t("Bibliothèque MP3") }}</h1>
 <div id="trim-config" hidden data-backend="{{ backend }}" data-token-url="{{ url_for('web.blob_token') }}"
      data-register-url="{{ url_for('web.audio_register') }}" data-local-upload-url="{{ url_for('web.audio_upload_local') }}"></div>
 <section class="card">
-  <h2>Ajouter un MP3</h2>
-  {% if backend == 'vercel' %}
-  <form id="audio-upload" class="row">
-    <select name="category" required>{% for c in upload_categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
-    <input type="file" name="file" accept=".mp3,audio/mpeg" multiple required>
-    <button>Envoyer</button>
-  </form>
-  <div id="upload-progress"></div>
-  {% elif backend == 'unconfigured' %}
-  <p class="flash error">Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.</p>
-  {% else %}
-  <form method="post" action="{{ url_for('web.audio_upload_local') }}" enctype="multipart/form-data" class="row">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <select name="category" required>{% for c in upload_categories %}<option value="{{ c }}">{{ labels[c] }}</option>{% endfor %}</select>
-    <input type="file" name="file" accept=".mp3,audio/mpeg" required>
-    <button>Envoyer</button>
-  </form>
-  <p class="muted">Mode développement : stockage local (BLOB_READ_WRITE_TOKEN non configuré).</p>
-  {% endif %}
-  <p class="muted">Un fichier du même nom dans la même catégorie remplace l'ancien : les Raspis téléchargeront la nouvelle version.</p>
+  <h2>{{ t("Ajouter un MP3") }}</h2>
+  {{ upload_form(upload_categories) }}
+  <p class="muted">{{ t("Un fichier du même nom dans la même catégorie remplace l'ancien : les Raspis téléchargeront la nouvelle version.") }}</p>
 </section>
 
 {% if backend != 'unconfigured' and files %}
 <section class="card">
-  <h2>✂ Silence au début des fichiers</h2>
-  <p class="muted">Certains MP3 commencent par plusieurs secondes de silence avant le premier « Allahu Akbar ». L'analyse se fait dans ton navigateur ;
-    la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Raspis téléchargent la nouvelle version au prochain passage.
-    Pour un seul fichier, utilise le bouton ✂ de sa ligne.</p>
-  <button type="button" id="trim-scan" class="secondary">Analyser toute la bibliothèque</button>
+  <h2>✂ {{ t("Silence au début des fichiers") }}</h2>
+  <p class="muted">{{ t("Certains MP3 commencent par plusieurs secondes de silence avant le premier « Allahu Akbar ». L'analyse se fait dans ton navigateur ; la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Raspis téléchargent la nouvelle version au prochain passage. Pour un seul fichier, utilise le bouton ✂ de sa ligne.") }}</p>
+  <button type="button" id="trim-scan" class="secondary">{{ t("Analyser toute la bibliothèque") }}</button>
   <div id="trim-results"></div>
 </section>
 {% endif %}
 
 {% for c in categories %}
-<section class="card">
-  <h2>{{ labels[c] }} <span class="muted">({{ c | catname }})</span></h2>
-  {% if c in retired %}<p class="muted">Cette catégorie n'est plus utilisée : les Raspis ne reçoivent plus ces fichiers. Tu peux les supprimer.</p>{% endif %}
+<section class="card" id="mp3-{{ c }}">
+  {% if c == 'dua' %}
+  {# Section dédiée : la dua récitée après l'ezan, avec son propre ajout de MP3. #}
+  <h2>{{ t("Ezan duası") }}</h2>
+  <p class="muted">{{ t("La dua lue juste après chaque ezan, sur toutes les Raspis. Elle n'est pas jouée après les oiseaux ni après les alertes, et n'apparaît pas dans le calendrier. S'il y a plusieurs MP3 actifs, l'un d'eux est tiré au hasard.") }}</p>
+  {{ upload_form(['dua']) }}
+  {% else %}
+  <h2>{{ t(labels[c]) }} <span class="muted">({{ c | catname }})</span></h2>
+  {% endif %}
+  {% if c in retired %}<p class="muted">{{ t("Cette catégorie n'est plus utilisée : les Raspis ne reçoivent plus ces fichiers. Tu peux les supprimer.") }}</p>{% endif %}
   <table class="compact">
-    <thead><tr><th>Fichier</th><th>Taille</th><th>SHA-256</th><th>Ajouté</th><th></th></tr></thead>
+    <thead><tr><th>{{ t("Fichier") }}</th><th>{{ t("Taille") }}</th><th>SHA-256</th><th>{{ t("Ajouté") }}</th><th></th></tr></thead>
     <tbody>
     {% for f in files if f.category == c %}
       <tr>
-        <td class="file-cell"><button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="Écouter {{ f.name }}" title="Écouter"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button> <a href="{{ f.url }}" target="_blank" rel="noopener" title="Ouvrir / télécharger">{{ f.name }}</a></td>
+        <td class="file-cell"><button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="{{ t("Écouter {name} ici", name=f.name) }}" title="{{ t("Écouter") }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button> <a href="{{ f.url }}" dir="ltr" target="_blank" rel="noopener" title="{{ t("Ouvrir / télécharger") }}">{{ f.name }}</a></td>
         <td>{{ f.size | filesize }}</td>
         <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
         <td>{{ f.created_at | local }}</td>
         <td class="actions">{% if backend != 'unconfigured' and c not in retired %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
-                data-name="{{ f.name }}" data-category="{{ f.category }}" title="Couper le silence au début" aria-label="Couper le silence au début de {{ f.name }}">✂</button>{% endif %}
+                data-name="{{ f.name }}" data-category="{{ f.category }}" title="{{ t("Couper le silence au début") }}" aria-label="{{ t("Couper le silence au début de {name}", name=f.name) }}">✂</button>{% endif %}
           <form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
-                  onsubmit="return confirm('Supprimer {{ f.name }} ? Les Raspis l\'effaceront.')">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form></td>
+                  onsubmit='return confirm({{ t("Supprimer {name} ? Les Raspis l'effaceront.", name=f.name) | tojson }})'>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">{{ t("supprimer") }}</button></form></td>
       </tr>
-    {% else %}<tr><td colspan="5" class="muted">Aucun fichier.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="muted">{{ t("Aucun fichier.") }}</td></tr>{% endfor %}
     </tbody>
   </table>
 </section>
 {% endfor %}
 
 <dialog id="trim-dialog" class="slot-dialog trim-dialog" aria-labelledby="trim-title">
-  <h2 id="trim-title">Couper le silence</h2>
+  <h2 id="trim-title">{{ t("Couper le silence") }}</h2>
   <p class="muted trim-status" aria-live="polite"></p>
-  <canvas class="trim-wave" title="Clique pour placer le début"></canvas>
-  <input type="range" min="0" max="20" step="0.05" value="0" aria-label="Point de départ (secondes)">
+  <canvas class="trim-wave" title="{{ t("Clique pour placer le début") }}"></canvas>
+  <input type="range" min="0" max="20" step="0.05" value="0" aria-label="{{ t("Point de départ (secondes)") }}">
   <p class="trim-info"></p>
   <div class="dialog-actions">
-    <button type="button" class="secondary trim-preview">▶ Écouter à partir du point de coupe</button>
-    <button type="button" class="trim-apply" disabled>✂ Couper et remplacer</button>
-    <button type="button" class="link trim-cancel">Annuler</button>
+    <button type="button" class="secondary trim-preview">{{ t("▶ Écouter à partir du point de coupe") }}</button>
+    <button type="button" class="trim-apply" disabled>{{ t("✂ Couper et remplacer") }}</button>
+    <button type="button" class="link trim-cancel">{{ t("Annuler") }}</button>
   </div>
-  <p class="muted">Les 20 premières secondes sont affichées. En grisé, la partie qui sera retirée. Clique sur la forme d'onde ou déplace le curseur pour ajuster.</p>
+  <p class="muted">{{ t("Les 20 premières secondes sont affichées. En grisé, la partie qui sera retirée. Clique sur la forme d'onde ou déplace le curseur pour ajuster.") }}</p>
 </dialog>
 {% endblock %}
 {% block scripts %}
 {% if backend != 'unconfigured' %}<script type="module" src="{{ url_for('static', filename='trim-ui.js') }}"></script>{% endif %}{% if backend == 'vercel' %}
 <script type="module">
   import { uploadToBlob } from "{{ url_for('static', filename='upload.js') }}";
-  const form = document.getElementById("audio-upload");
-  const out = document.getElementById("upload-progress");
-  form.addEventListener("submit", async (e) => {
+  document.querySelectorAll("form.audio-upload").forEach((form) => form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const out = form.nextElementSibling;
     const category = form.category.value;
     form.querySelector("button").disabled = true;
     for (const file of form.file.files) {
@@ -97,11 +99,11 @@
           onStatus: (msg) => { line.textContent = `${file.name} : ${msg}`; },
         });
       } catch (err) {
-        line.textContent = `${file.name} : échec — ${err.message}`;
+        line.textContent = t("{name} : échec — {err}", { name: file.name, err: err.message });
         line.className = "flash error";
       }
     }
     location.reload();
-  });
+  }));
 </script>
 {% endif %}{% endblock %}

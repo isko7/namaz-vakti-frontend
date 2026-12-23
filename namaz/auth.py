@@ -10,6 +10,7 @@ from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import db
+from .i18n import t
 
 MAX_FAILED_LOGINS = 5
 LOCK_DURATION = timedelta(minutes=15)
@@ -26,7 +27,7 @@ def hash_password(password):
 
 def password_problem(password):
     if len(password) < MIN_PASSWORD_LENGTH:
-        return f"Le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caractères."
+        return t("Le mot de passe doit faire au moins {n} caractères.", n=MIN_PASSWORD_LENGTH)
     return None
 
 
@@ -40,9 +41,9 @@ def attempt_login(username, password):
     user = db.query("SELECT * FROM users WHERE username = %s", (username,), one=True)
     if user is None:
         check_password_hash(_DUMMY_HASH, password)
-        return None, "Identifiant ou mot de passe incorrect."
+        return None, t("Identifiant ou mot de passe incorrect.")
     if user["locked_until"] and user["locked_until"] > now:
-        return None, "Trop de tentatives. Réessaie dans quelques minutes."
+        return None, t("Trop de tentatives. Réessaie dans quelques minutes.")
     if not check_password_hash(user["password_hash"], password):
         failed = user["failed_logins"] + 1
         locked_until = now + LOCK_DURATION if failed >= MAX_FAILED_LOGINS else None
@@ -51,9 +52,9 @@ def attempt_login(username, password):
             (0 if locked_until else failed, locked_until, user["id"]),
         )
         db.commit()
-        return None, "Identifiant ou mot de passe incorrect."
+        return None, t("Identifiant ou mot de passe incorrect.")
     if not user["active"]:
-        return None, "Ce compte est désactivé."
+        return None, t("Ce compte est désactivé.")
     db.execute(
         "UPDATE users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = %s",
         (user["id"],),
@@ -125,7 +126,7 @@ def check_csrf():
         return
     sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
     if not hmac.compare_digest(sent, session.get("csrf", "")):
-        abort(400, "Jeton CSRF invalide, recharge la page.")
+        abort(400, t("Jeton CSRF invalide, recharge la page."))
 
 
 def login_required(view):
@@ -134,7 +135,7 @@ def login_required(view):
         if g.user is None:
             return redirect(url_for("web.login", next=request.path))
         if g.user["must_change_password"] and request.endpoint not in ("web.change_password", "web.logout"):
-            flash("Choisis un nouveau mot de passe pour continuer.")
+            flash(t("Choisis un nouveau mot de passe pour continuer."))
             return redirect(url_for("web.change_password"))
         return view(*args, **kwargs)
 

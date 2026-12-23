@@ -4,6 +4,8 @@ import unicodedata
 
 import requests
 
+from .i18n import t
+
 GEOCODER = "https://geocoding-api.open-meteo.com/v1/search"
 
 
@@ -18,9 +20,9 @@ def geocode(name, country_code="FR"):
         resp.raise_for_status()
         results = resp.json().get("results") or []
     except (requests.RequestException, ValueError) as e:
-        raise GeoError("service de localisation injoignable pour le moment : saisis la latitude et la longitude à la main") from e
+        raise GeoError(t("service de localisation injoignable pour le moment : saisis la latitude et la longitude à la main")) from e
     if not results:
-        raise GeoError(f"aucune ville trouvée pour « {name} »")
+        raise GeoError(t("aucune ville trouvée pour « {name} »", name=name))
     best = next((r for r in results if r.get("country_code") == country_code), results[0])
     label = ", ".join(x for x in (best.get("name"), best.get("admin2") or best.get("admin1"), best.get("country")) if x)
     return float(best["latitude"]), float(best["longitude"]), label

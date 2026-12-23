@@ -85,9 +85,13 @@ def audit(action, device_id=None, details=None, user=None):
 
 
 def init_schema(conn):
+    """Applique schema.sql. Une seule instance à la fois : au démarrage à froid, plusieurs requêtes arrivent souvent
+    ensemble et deux exécutions en parallèle se bloqueraient l'une l'autre (« deadlock detected »)."""
     path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema.sql")
+    conn.execute("SELECT pg_advisory_xact_lock(1448)")
     with open(path, encoding="utf-8") as f:
         conn.execute(f.read())
+    conn.commit()   # libère le verrou et les tables tout de suite, sans attendre la fin de la requête
     # Villes déjà localisées : leur nom officiel (accents) est dans le libellé du géocodage.
     from . import geo
     for c in conn.execute("SELECT id, name, geo_label FROM cities WHERE display_name IS NULL AND geo_label IS NOT NULL").fetchall():

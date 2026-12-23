@@ -1,85 +1,85 @@
 {% extends "base.html" %}
 {% from "_times.html" import week_table %}
-{% block title %}Villes{% endblock %}
+{% block title %}{{ t("Villes") }}{% endblock %}
 {% block content %}
 <div class="head">
-  <h1>Villes et horaires</h1>
+  <h1>{{ t("Villes et horaires") }}</h1>
   <form method="post" action="{{ url_for('web.cities_refresh') }}" class="inline">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>↻ Mettre à jour maintenant</button></form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>↻ {{ t("Mettre à jour maintenant") }}</button></form>
 </div>
-<p class="muted">Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (schedule Vercel). Chaque Raspi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.</p>
+<p class="muted">{{ t("Les horaires de la semaine sont récupérés chaque nuit auprès de Diyanet (schedule Vercel). Chaque Raspi garde une semaine d'avance et continue de fonctionner si le serveur est injoignable.") }}</p>
 
 {% for c in cities %}
 <section class="card city" id="city-{{ c.id }}">
   <div class="head">
-    <h2>{{ c | cityname }} <span class="muted">· ID Diyanet {{ c.diyanet_id }}</span></h2>
+    <h2>{{ c | cityname }} <span class="muted">· {{ t("ID Diyanet {id}", id=c.diyanet_id) }}</span></h2>
     <div class="city-meta">
-      <span class="badge">{{ c.devices }} appareil{{ 's' if c.devices != 1 }}</span>
-      {% if c.last_fetch_status %}<span class="badge {{ 'bad' if c.last_fetch_status.startswith('échec') else 'ok' }}" title="{{ c.last_fetch_status }}">{{ c.last_fetch_status }}</span>{% endif %}
+      <span class="badge">{% if c.devices == 1 %}{{ t("1 appareil") }}{% else %}{{ t("{n} appareils", n=c.devices) }}{% endif %}</span>
+      {% if c.last_fetch_status %}<span class="badge {{ 'bad' if c.last_fetch_status.startswith('échec') else 'ok' }}" title="{{ c.last_fetch_status | known }}">{{ c.last_fetch_status | known }}</span>{% endif %}
       {% if not c.devices %}<form method="post" action="{{ url_for('web.city_delete', city_id=c.id) }}" class="inline"
-            onsubmit="return confirm('Supprimer {{ c | cityname }} ?')">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">supprimer</button></form>{% endif %}
+            onsubmit='return confirm({{ t("Supprimer {name} ?", name=c | cityname) | tojson }})'>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">{{ t("supprimer") }}</button></form>{% endif %}
     </div>
   </div>
-  <p class="muted">Dernière récupération : {{ c.last_fetch_at | local }} · horaires connus jusqu'au {{ c.last_day.strftime('%d/%m/%Y') if c.last_day else '—' }}</p>
+  <p class="muted">{{ t("Dernière récupération : {when} · horaires connus jusqu'au {day}", when=c.last_fetch_at | local, day=c.last_day.strftime('%d/%m/%Y') if c.last_day else '—') }}</p>
 
   <details class="geo-line">
     <summary>
-      {% if c.lat is not none %}📍 {{ '%.4f' | format(c.lat) }}, {{ '%.4f' | format(c.lon) }} <span class="muted">· {{ c.geo_label or '' }}</span>
-        · Kıble <strong>{{ '%.0f' | format(bearings[c.id][0]) }}°</strong> ({{ bearings[c.id][1] }})
-      {% else %}<span class="badge warn">📍 coordonnées manquantes</span> <span class="muted">nécessaires pour la Kıble</span>{% endif %}
-      <span class="link-like">modifier</span>
+      {% if c.lat is not none %}📍 <bdi dir="ltr">{{ '%.4f' | format(c.lat) }}, {{ '%.4f' | format(c.lon) }}</bdi> <span class="muted">· {{ (c.geo_label or '') | known }}</span>
+        · {{ t("Kıble") }} <strong>{{ '%.0f' | format(bearings[c.id][0]) }}°</strong> ({{ t(bearings[c.id][1]) }})
+      {% else %}<span class="badge warn">📍 {{ t("coordonnées manquantes") }}</span> <span class="muted">{{ t("nécessaires pour la Kıble") }}</span>{% endif %}
+      <span class="link-like">{{ t("modifier") }}</span>
     </summary>
     <div class="geo-forms">
       <form method="post" action="{{ url_for('web.city_rename', city_id=c.id) }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Nom affiché <input name="display_name" value="{{ c.display_name or '' }}" placeholder="{{ c.name | cap }}" maxlength="80"
-               title="Avec les accents, ex. Châteaudun. Vide : nom saisi à la création."></label>
-        <button class="secondary">Enregistrer le nom</button>
+        <label>{{ t("Nom affiché") }} <input name="display_name" value="{{ c.display_name or '' }}" placeholder="{{ c.name | cap }}" maxlength="80"
+               title="{{ t("Avec les accents, ex. Châteaudun. Vide : nom saisi à la création.") }}"></label>
+        <button class="secondary">{{ t("Enregistrer le nom") }}</button>
       </form>
       <form method="post" action="{{ url_for('web.city_coords', city_id=c.id) }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="auto">
-        <label>Rechercher <input name="query" value="{{ c | cityname }}"></label>
-        <button class="secondary">📍 Localiser automatiquement</button>
+        <label>{{ t("Rechercher") }} <input name="query" value="{{ c | cityname }}"></label>
+        <button class="secondary">📍 {{ t("Localiser automatiquement") }}</button>
       </form>
       <form method="post" action="{{ url_for('web.city_coords', city_id=c.id) }}" class="row">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label>Latitude <input name="lat" inputmode="decimal" value="{{ c.lat if c.lat is not none else '' }}" placeholder="48.0703"></label>
-        <label>Longitude <input name="lon" inputmode="decimal" value="{{ c.lon if c.lon is not none else '' }}" placeholder="1.3378"></label>
-        <button>Enregistrer</button>
+        <label>{{ t("Latitude") }} <input name="lat" inputmode="decimal" value="{{ c.lat if c.lat is not none else '' }}" placeholder="48.0703"></label>
+        <label>{{ t("Longitude") }} <input name="lon" inputmode="decimal" value="{{ c.lon if c.lon is not none else '' }}" placeholder="1.3378"></label>
+        <button>{{ t("Enregistrer") }}</button>
       </form>
     </div>
   </details>
   {% if fields[c.id] %}
-  <p class="muted diyanet-fields">Reçu de Diyanet :
+  <p class="muted diyanet-fields">{{ t("Reçu de Diyanet :") }}
     {% for label, sample, n, total in fields[c.id] %}
       {% if label == 'Kıble' and not n %}
-      <span class="badge" title="Diyanet ne donne pas d'heure de Kıble quand le soleil ne passe pas dans la direction de La Mecque (en hiver en France). L'app la calcule à partir des coordonnées.">Kıble : pas fournie cette semaine (normal en hiver) · calculée par l'app</span>
+      <span class="badge" title="{{ t("Diyanet ne donne pas d'heure de Kıble quand le soleil ne passe pas dans la direction de La Mecque (en hiver en France). L'app la calcule à partir des coordonnées.") }}">{{ t("Kıble : pas fournie cette semaine (normal en hiver) · calculée par l'app") }}</span>
       {% else %}
-      <span class="badge {{ 'ok' if n == total else ('warn' if n else 'bad') }}" title="{{ n }} jour(s) sur {{ total }}">{{ label }} {{ '✓ ' ~ sample if sample else '✗ vide' }}{% if n and n < total %} ({{ n }}/{{ total }}){% endif %}</span>
+      <span class="badge {{ 'ok' if n == total else ('warn' if n else 'bad') }}" title="{{ t("{n} jour(s) sur {total}", n=n, total=total) }}">{{ t(label) }} {% if sample %}✓ <bdi dir="ltr">{{ sample }}</bdi>{% else %}✗ {{ t("vide") }}{% endif %}{% if n and n < total %} ({{ n }}/{{ total }}){% endif %}</span>
       {% endif %}
     {% endfor %}
   </p>
-  {% elif c.last_fetch_at %}<p class="muted">Pas encore de JSON brut mémorisé : clique sur « Mettre à jour maintenant ».</p>{% endif %}
+  {% elif c.last_fetch_at %}<p class="muted">{{ t("Pas encore de JSON brut mémorisé : clique sur « Mettre à jour maintenant ».") }}</p>{% endif %}
   {{ week_table(weeks[c.id]) }}
 
   <details class="raw">
-    <summary>Dernier JSON récupéré{% if c.last_raw_at %} <span class="muted">({{ c.last_raw_at | local }})</span>{% endif %}</summary>
+    <summary>{{ t("Dernier JSON récupéré") }}{% if c.last_raw_at %} <span class="muted">({{ c.last_raw_at | local }})</span>{% endif %}</summary>
     {% if c.last_raw %}<pre class="json">{{ c.last_raw | tojson(indent=2) }}</pre>
-    {% else %}<p class="muted">Rien pour l'instant : il apparaîtra après la prochaine récupération.</p>{% endif %}
+    {% else %}<p class="muted">{{ t("Rien pour l'instant : il apparaîtra après la prochaine récupération.") }}</p>{% endif %}
   </details>
 </section>
 {% else %}
-<p class="muted">Aucune ville.</p>
+<p class="muted">{{ t("Aucune ville.") }}</p>
 {% endfor %}
 
 <form method="post" action="{{ url_for('web.city_new') }}" class="card">
-  <h2>Ajouter une ville</h2>
+  <h2>{{ t("Ajouter une ville") }}</h2>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="row">
-    <label>Nom <input name="name" required placeholder="chateaudun"></label>
-    <label>ID ville Diyanet <input name="diyanet_id" type="number" required></label>
-    <button>Ajouter</button>
+    <label>{{ t("Nom") }} <input name="name" required placeholder="chateaudun"></label>
+    <label>{{ t("ID ville Diyanet") }} <input name="diyanet_id" type="number" required></label>
+    <button>{{ t("Ajouter") }}</button>
   </div>
 </form>
 {% endblock %}

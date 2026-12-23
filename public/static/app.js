@@ -3,10 +3,10 @@
 // ---------------------------------------------------------------- thème
 (() => {
   const root = document.documentElement;
-  const btn = document.getElementById("theme-toggle");
-  if (!btn) return;
+  const btns = document.querySelectorAll("[data-theme-toggle]");   // bandeau, et menu sur mobile
+  if (!btns.length) return;
   const ORDER = ["system", "light", "dark"];
-  const LABEL = { system: "système", light: "clair", dark: "sombre" };
+  const LABEL = { system: t("système"), light: t("clair"), dark: t("sombre") };
   const bars = document.querySelectorAll('meta[name="theme-color"]');   // couleur de la barre d'état (appli installée)
   const current = () => {
     try { return localStorage.getItem("theme") || "system"; } catch (e) { return "system"; }
@@ -14,13 +14,46 @@
   const apply = (mode) => {
     if (mode === "system") { delete root.dataset.theme; } else { root.dataset.theme = mode; }
     try { mode === "system" ? localStorage.removeItem("theme") : localStorage.setItem("theme", mode); } catch (e) { /* navigation privée */ }
-    btn.dataset.mode = mode;
+    btns.forEach((btn) => {
+      btn.dataset.mode = mode;
+      btn.title = t("Thème : {mode} (cliquer pour changer)", { mode: LABEL[mode] });
+      btn.setAttribute("aria-label", btn.title);
+    });
+    document.querySelectorAll("[data-theme-label]").forEach((n) => { n.textContent = LABEL[mode]; });
     bars.forEach((m) => { m.content = mode === "system" ? m.dataset.color : mode === "dark" ? "#12312b" : "#11665a"; });
-    btn.title = `Thème : ${LABEL[mode]} (cliquer pour changer)`;
-    btn.setAttribute("aria-label", btn.title);
   };
   apply(current());
-  btn.addEventListener("click", () => apply(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length]));
+  btns.forEach((btn) => btn.addEventListener("click", () => apply(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length])));
+})();
+
+// ---------------------------------------------------------------- langue
+(() => {
+  const menu = document.getElementById("lang-menu");
+  if (!menu) return;
+  const btn = document.getElementById("lang-btn");
+  const list = document.getElementById("lang-list");
+  const items = [...list.querySelectorAll("[data-lang]")];
+  const set = (open) => { list.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  btn.addEventListener("click", () => {
+    set(list.hidden);
+    if (!list.hidden) (items.find((i) => i.getAttribute("aria-checked") === "true") || items[0]).focus({ preventScroll: true });
+  });
+  document.addEventListener("click", (e) => { if (!menu.contains(e.target)) set(false); });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { set(false); btn.focus(); return; }
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (d && !list.hidden) { e.preventDefault(); items[(items.indexOf(document.activeElement) + d + items.length) % items.length].focus(); }
+  });
+  items.forEach((item) => item.addEventListener("click", (e) => {
+    e.preventDefault();
+    set(false);
+    if (item.dataset.lang === document.documentElement.lang) return;
+    document.cookie = `lang=${item.dataset.lang}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
+    btn.firstElementChild.textContent = item.dataset.lang.toUpperCase();
+    document.documentElement.classList.add("switching");
+    // Même page, même position. Une page issue d'un formulaire est rouverte par son adresse, jamais renvoyée.
+    if (list.dataset.get === "1") location.reload(); else location.assign(location.pathname + location.search);
+  }));
 })();
 
 // ---------------------------------------------------------------- appli installable (Android, iPhone, ordinateur)
@@ -73,7 +106,7 @@
     return { date: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour}:${p.minute}` };
   };
   const minutes = (hm) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
-  const human = (mins) => (mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")}` : `${mins} min`);
+  const human = (mins) => (mins >= 60 ? t("{h} h {m}", { h: Math.floor(mins / 60), m: String(mins % 60).padStart(2, "0") }) : t("{n} min", { n: mins }));
 
   function update() {
     const now = nowInTz();
@@ -100,10 +133,10 @@
       if (next) next.classList.add("next");
       if (status) {
         const parts = [];
-        parts.push(current ? `En cours : ${current.dataset.name} (depuis ${current.dataset.time})` : "En cours : Yatsı (depuis hier soir)");
+        parts.push(current ? t("En cours : {name} (depuis {time})", { name: current.dataset.name, time: current.dataset.time }) : t("En cours : Yatsı (depuis hier soir)"));
         if (next) {
           const wait = minutes(next.dataset.time) + nextDayOffset - minutes(now.hm);
-          parts.push(`Prochain : ${next.dataset.name} à ${next.dataset.time}, dans ${human(wait)}`);
+          parts.push(t("Prochain : {name} à {time}, dans {wait}", { name: next.dataset.name, time: next.dataset.time, wait: human(wait) }));
         }
         status.textContent = parts.join(" · ");
       }
@@ -120,7 +153,7 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     const show = input.type === "password";
     input.type = show ? "text" : "password";
     btn.setAttribute("aria-pressed", String(show));
-    const label = show ? "Masquer le mot de passe" : "Afficher le mot de passe";
+    const label = show ? t("Masquer le mot de passe") : t("Afficher le mot de passe");
     btn.setAttribute("aria-label", label);
     btn.title = label;
     input.focus({ preventScroll: true });
@@ -160,7 +193,7 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     title.textContent = name || src.split("/").pop();
     bar.hidden = false;
     document.body.classList.add("has-player");
-    audio.play().catch((e) => { title.textContent = `Lecture impossible : ${e.message}`; });
+    audio.play().catch((e) => { title.textContent = t("Lecture impossible : {err}", { err: e.message }); });
   };
 
   document.addEventListener("click", (e) => {
@@ -199,7 +232,7 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   const follow = () => { progress(); if (!audio.paused) raf = requestAnimationFrame(follow); };
   audio.addEventListener("play", () => { cancelAnimationFrame(raf); follow(); });
   ["pause", "ended", "seeked", "timeupdate"].forEach((ev) => audio.addEventListener(ev, progress));
-  audio.addEventListener("error", () => { title.textContent = "Fichier illisible ou introuvable"; sync(); });
+  audio.addEventListener("error", () => { title.textContent = t("Fichier illisible ou introuvable"); sync(); });
   seek.addEventListener("input", () => { seeking = true; if (audio.duration) cur.textContent = fmt((seek.value / 1000) * audio.duration); });
   seek.addEventListener("change", () => { if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration; seeking = false; });
   try { vol.value = localStorage.getItem("playerVolume") ?? 100; } catch (e) { /* ignore */ }
@@ -237,7 +270,7 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   const set = (open) => {
     bar.classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
-    btn.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
+    btn.setAttribute("aria-label", open ? t("Fermer le menu") : t("Ouvrir le menu"));
     backdrop.hidden = !open;
   };
   btn.addEventListener("click", () => set(!bar.classList.contains("open")));
@@ -266,8 +299,8 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     document.getElementById("slot-title").textContent = btn.dataset.label;
     const current = btn.dataset.audio;
     document.getElementById("slot-sub").textContent = current
-      ? "Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation."
-      : "Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.";
+      ? t("Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation.")
+      : t("Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.");
     // Seuls les MP3 du type de l'horaire : Sabah pour l'İmsak, Akşam pour l'Akşam, Ezan sinon.
     const all = [...document.getElementById("slot-all").options];
     const mine = all.filter((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
@@ -275,7 +308,7 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     // Par défaut : l'ezan déjà choisi pour ce créneau, sinon celui prévu par la rotation.
     const planned = btn.dataset.planned;
     const plannedOpt = [...sel.options].find((o) => o.value === planned);
-    if (plannedOpt && !current) plannedOpt.textContent += " — prévu";
+    if (plannedOpt && !current) plannedOpt.textContent = t("{name} — prévu", { name: plannedOpt.textContent });
     const empty = mine.length === 0;
     document.getElementById("slot-empty").hidden = !empty;
     form.querySelector("button[type=submit]:not(#slot-clear)").disabled = empty;

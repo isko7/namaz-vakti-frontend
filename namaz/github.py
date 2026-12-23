@@ -5,6 +5,8 @@ import re
 
 import requests
 
+from .i18n import t
+
 REPO = os.environ.get("AGENT_REPO", "isko7/namaz-vakti")
 BRANCH = os.environ.get("AGENT_BRANCH", "main")
 PATH = os.environ.get("AGENT_PATH", "pi/namaz-vakti.py")
@@ -36,15 +38,15 @@ def latest_agent():
         f = requests.get(url, timeout=15)
         f.raise_for_status()
     except (requests.RequestException, KeyError, ValueError) as e:
-        raise GitHubError(f"GitHub injoignable ou fichier introuvable : {e}") from e
+        raise GitHubError(t("GitHub injoignable ou fichier introuvable : {err}", err=e)) from e
     code = f.content
     match = VERSION_RE.search(code.decode("utf-8", "replace"))
     if not match:
-        raise GitHubError(f"AGENT_VERSION introuvable dans {PATH}")
+        raise GitHubError(t("AGENT_VERSION introuvable dans {path}", path=PATH))
     try:
         compile(code, PATH, "exec")
     except SyntaxError as e:
-        raise GitHubError(f"le script de {BRANCH} ne compile pas : {e}") from e
+        raise GitHubError(t("le script de {branch} ne compile pas : {err}", branch=BRANCH, err=e)) from e
     return {
         "version": match.group(1),
         "url": url,

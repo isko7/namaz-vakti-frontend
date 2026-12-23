@@ -9,9 +9,10 @@ from zoneinfo import ZoneInfo
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, geo, github, hijri, manifest
+from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest
 from .api import hash_token
 from .auth import admin_required, login_required
+from .i18n import known, t
 
 bp = Blueprint("web", __name__)
 
@@ -34,18 +35,18 @@ def power_state(throttled):
     """Alimentation de la Raspi d'après `vcgencmd get_throttled` (agent >= 2.0.6) ; None si inconnue.
     Bits 0 / 16 : sous-tension maintenant / depuis le démarrage ; 1-3 / 17-19 : fréquence bridée, ralentie, trop chaude."""
     try:
-        t = int(throttled)
+        bits = int(throttled)
     except (TypeError, ValueError):
         return None
-    if t & 0x1:
+    if bits & 0x1:
         level, text = "bad", "sous-tension en ce moment"
-    elif t & 0x10000:
+    elif bits & 0x10000:
         level, text = "warn", "sous-tension depuis le démarrage"
-    elif t & 0xE000E:
+    elif bits & 0xE000E:
         level, text = "warn", "Raspi bridée (chaleur)"
     else:
         level, text = "ok", "alimentation OK"
-    return {"level": level, "text": text, "under_voltage": bool(t & 0x10001), "raw": f"0x{t:x}"}
+    return {"level": level, "text": text, "under_voltage": bool(bits & 0x10001), "raw": f"0x{bits:x}"}
 
 
 def device_status(device):
@@ -92,16 +93,18 @@ def category_name(cat):
 
 
 EVENT_KINDS = {"ezan": "Ezan", "alert10": "Alerte 10 min ·", "alert45": "Alerte 45 min ·", "bird": "Oiseaux ·",
-               "iftar": "Son d'iftar ·", "sala": "Salâ ·"}
+               "iftar": "Son d'iftar ·", "sala": "Salâ ·", "dua": "Ezan duası ·"}
 
 
 def event_label(value):
-    """« alert10 Akşam » → « Alerte 10 min · Akşam », « ezan Öğle » → « Ezan Öğle »."""
+    """« alert10 Akşam » → « Alerte 10 min · Akşam », « ezan Öğle » → « Ezan Öğle » (dans la langue de l'interface)."""
     value = str(value or "")
     kind, _, rest = value.partition(" ")
     if kind.lower() in EVENT_KINDS:
-        return f"{EVENT_KINDS[kind.lower()]} {rest}".strip()
-    return value[:1].upper() + value[1:]
+        prayer, chosen = rest.removesuffix(" (choisi)"), rest.endswith(" (choisi)")
+        rest = t(prayer) + (f" ({t('choisi')})" if chosen else "")
+        return f"{t(EVENT_KINDS[kind.lower()])} {rest}".strip()
+    return known(value[:1].upper() + value[1:])
 
 
 def cap(value):
@@ -125,15 +128,23 @@ def week_times(city_id, days=7):
         "SELECT day, times FROM prayer_times WHERE city_id = %s AND day >= %s ORDER BY day LIMIT %s",
         (city_id, local_today(), days),
     )
-    days = [{"date": r["day"].isoformat(), "weekday": WEEKDAYS[r["day"].weekday()],
+    days = [{"date": r["day"].isoformat(), "weekday": t(WEEKDAYS[r["day"].weekday()]),
              "day": f"{r['day']:%d/%m}", "times": r["times"], "_d": r["day"]} for r in rows]
     # Jours saints (Kandil, Bayram, Ramazan…) d'après les dates hégiriennes de Diyanet.
     infos = [hijri.day_info(d["_d"], d["times"]) for d in days]
     events = hijri.events_for(infos)
     for d, info in zip(days, infos):
-        d["hijri"] = info["hijri_long"]
+        d["hijri"] = hijri_label(info)
         d["events"] = events.get(d.pop("_d"), [])
     return days
+
+
+def hijri_label(info):
+    """Date hégirienne d'un jour : libellé Diyanet en français et en turc, mois traduit dans les autres langues."""
+    if not info["hijri"] or i18n.current() in ("fr", "tr"):
+        return info["hijri_long"]
+    y, m, d = info["hijri"]
+    return f"{d} {t(hijri.MONTHS[m - 1])} {y}"
 
 
 def today_data(city_id, plan, settings):
@@ -154,7 +165,7 @@ def today_data(city_id, plan, settings):
             "date": iso,
             "times": {k: r["times"].get(k) for k in ("fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha")},
             "hijri": list(info["hijri"]) if info["hijri"] else None,
-            "hijri_long": info["hijri_long"],
+            "hijri_long": hijri_label(info),
             "qibla": info["qibla"],
             "events": events.get(r["day"], []),
             "files": {p: (plan.get(f"{iso}|{p}") or {}).get("name", "").removesuffix(".mp3")
@@ -198,9 +209,9 @@ def change_password():
         current = request.form.get("current", "")
         new = request.form.get("new", "")
         if not check_password_hash(g.user["password_hash"], current):
-            flash("Mot de passe actuel incorrect.", "error")
+            flash(t("Mot de passe actuel incorrect."), "error")
         elif new != request.form.get("confirm", ""):
-            flash("Les deux mots de passe ne correspondent pas.", "error")
+            flash(t("Les deux mots de passe ne correspondent pas."), "error")
         elif auth.password_problem(new):
             flash(auth.password_problem(new), "error")
         else:
@@ -213,7 +224,7 @@ def change_password():
             user = db.query("SELECT * FROM users WHERE id = %s", (g.user["id"],), one=True)
             from flask import session
             auth.start_session(user, remember=session.get("remember", False))   # garde le choix « Rester connecté »
-            flash("Mot de passe modifié.")
+            flash(t("Mot de passe modifié."))
             return redirect(url_for("web.dashboard"))
     return render_template("password.html")
 
@@ -332,31 +343,31 @@ def device_schedule(device_id):
         abort(400)
     if prayer not in manifest.SCHEDULABLE:
         abort(400)
-    label = f"{WEEKDAYS[day.weekday()]} {day:%d/%m} · {PRAYER_NAMES[prayer]}"
+    label = f"{t(WEEKDAYS[day.weekday()])} {day:%d/%m} · {t(PRAYER_NAMES[prayer])}"
     audio_id = request.form.get("audio_id", "")
     if not audio_id:
         n = db.execute("DELETE FROM device_schedule WHERE device_id = %s AND day = %s AND prayer = %s",
                        (device_id, day, prayer))
         if n:
             db.audit("schedule_removed", device_id=device_id, details={"date": day.isoformat(), "prayer": prayer})
-            flash(f"{label} : retour à l'ezan prévu (rotation).")
+            flash(t("{slot} : retour à l'ezan prévu (rotation).", slot=label))
         return back
     audio = db.query("SELECT id, name, category FROM audio_files WHERE id = %s AND NOT deleted", (int(audio_id),), one=True) \
         if audio_id.isdigit() else None
     if audio is None:
         abort(400)
     if audio["category"] != EZAN_CATEGORY[prayer]:
-        flash(f"{label} : choisis un MP3 de la catégorie {manifest.CATEGORY_NAMES[EZAN_CATEGORY[prayer]]}.", "error")
+        flash(t("{slot} : choisis un MP3 de la catégorie {cat}.", slot=label, cat=manifest.CATEGORY_NAMES[EZAN_CATEGORY[prayer]]), "error")
         return back
     # Pas de programmation dans le passé (heure de Paris, horaire de la ville de l'appareil).
     row = db.query("SELECT times FROM prayer_times WHERE city_id = %s AND day = %s",
                    (device["city_id"], day), one=True) if device["city_id"] else None
     slot_time = (row["times"] or {}).get(prayer) if row else None
     if not slot_time:
-        flash(f"{label} : horaire inconnu pour ce jour.", "error")
+        flash(t("{slot} : horaire inconnu pour ce jour.", slot=label), "error")
         return back
     if f"{day.isoformat()} {slot_time}" <= datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"):
-        flash(f"{label} : cet horaire est déjà passé.", "error")
+        flash(t("{slot} : cet horaire est déjà passé.", slot=label), "error")
         return back
     db.execute(
         """INSERT INTO device_schedule (device_id, day, prayer, audio_id, created_by) VALUES (%s, %s, %s, %s, %s)
@@ -366,7 +377,7 @@ def device_schedule(device_id):
     )
     db.audit("schedule_set", device_id=device_id,
              details={"date": day.isoformat(), "prayer": prayer, "audio_id": audio["id"], "name": audio["name"]})
-    flash(f"{label} à {slot_time} : {audio['name']} sera joué. La Raspi le reçoit au prochain passage.")
+    flash(t("{slot} à {time} : {name} sera joué. La Raspi le reçoit au prochain passage.", slot=label, time=slot_time, name=audio["name"]))
     return back
 
 
@@ -410,8 +421,8 @@ def device_command(device_id):
         (cid, device_id, ctype, db.jsonb(payload), g.user["id"], datetime.now(timezone.utc) + COMMAND_TTL),
     )
     db.audit(f"command:{ctype}", device_id=device_id, details={"command_id": str(cid), **payload})
-    flash(f"« {COMMAND_LABELS[ctype]} »{' : ' + payload['name'] if payload.get('name') else ''} envoyé à {device['name']}. "
-          "Il sera exécuté au prochain passage de la Raspi.")
+    what = t(COMMAND_LABELS[ctype]) + (f" : {payload['name']}" if payload.get("name") else "")
+    flash(t("« {what} » envoyé à {device}. Il sera exécuté au prochain passage de la Raspi.", what=what, device=device["name"]))
     anchor = request.form.get("anchor", "")
     return redirect(url_for("web.device_detail", device_id=device_id,
                             _anchor=anchor if re.fullmatch(r"[a-z0-9-]{1,40}", anchor) else None))
@@ -439,10 +450,10 @@ def device_new():
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         if not name:
-            flash("Nom obligatoire.", "error")
+            flash(t("Nom obligatoire."), "error")
             return render_template("device_new.html", cities=cities)
         if db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
-            flash("Un appareil porte déjà ce nom.", "error")
+            flash(t("Un appareil porte déjà ce nom."), "error")
             return render_template("device_new.html", cities=cities)
         city_id = request.form.get("city_id") or None
         token = new_device_token()
@@ -463,13 +474,13 @@ def device_settings(device_id):
     device = auth.device_or_403(device_id)
     name = request.form.get("name", "").strip() or device["name"]
     if name != device["name"] and db.query("SELECT 1 FROM devices WHERE name = %s", (name,), one=True):
-        flash("Un appareil porte déjà ce nom.", "error")
+        flash(t("Un appareil porte déjà ce nom."), "error")
         return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-params"))
     # Nom et ville seulement : les MP3 actifs et les alertes se règlent dans la « Liste des Ezan ».
     city_id = request.form.get("city_id") or None
     db.execute("UPDATE devices SET name = %s, city_id = %s WHERE id = %s", (name, city_id, device_id))
     db.audit("device_settings", device_id=device_id, details={"name": name, "city_id": city_id})
-    flash("Paramètres enregistrés. La Raspi les appliquera au prochain passage.")
+    flash(t("Paramètres enregistrés. La Raspi les appliquera au prochain passage."))
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-params"))
 
 
@@ -477,10 +488,11 @@ def device_settings(device_id):
 @login_required
 def device_alert_toggle(device_id, kind):
     """Active / coupe une catégorie entière sur cette Raspi (interrupteur de la « Liste des Ezan ») :
-    alertes 10 / 45 min avant l'ezan, salâ des soirs de Kandil."""
+    ezan duası, alertes 10 / 45 min, salâ des soirs de Kandil."""
     device = auth.device_or_403(device_id)
-    labels = {"alert10": "Alerte 10 min avant l'ezan", "alert45": "Alerte 45 min avant l'ezan",
-              "sala": "Salâ des soirs de Kandil"}
+    labels = {"dua": t("Ezan duası après chaque ezan"), "sala": t("Salâ des soirs de Kandil"),
+              "alert10": t("Alerte 10 min avant l'ezan et le lever du soleil"),
+              "alert45": t("Alerte 45 min avant l'ezan et le lever du soleil")}
     if kind not in labels:
         abort(404)
     enabled = request.form.get("enabled") == "1"
@@ -488,7 +500,8 @@ def device_alert_toggle(device_id, kind):
     settings[kind] = enabled
     db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), device_id))
     db.audit(f"{kind}_{'on' if enabled else 'off'}", device_id=device_id)
-    flash(f"{labels[kind]} : {'activé' if enabled else 'désactivé'}. La Raspi l'appliquera au prochain passage.")
+    flash(t("{what} : activé. La Raspi l'appliquera au prochain passage.", what=labels[kind]) if enabled
+          else t("{what} : désactivé. La Raspi l'appliquera au prochain passage.", what=labels[kind]))
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{kind}"))
 
 
@@ -507,7 +520,8 @@ def device_file_toggle(device_id, audio_id):
     db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), device_id))
     db.audit("device_file_enabled" if enabled else "device_file_disabled", device_id=device_id,
              details={"audio_id": audio_id, "category": f["category"], "name": f["name"]})
-    flash(f"{f['name']} {'activé' if enabled else 'désactivé'} : la Raspi l'appliquera au prochain passage.")
+    flash(t("{name} activé : la Raspi l'appliquera au prochain passage.", name=f["name"]) if enabled
+          else t("{name} désactivé : la Raspi l'appliquera au prochain passage.", name=f["name"]))
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{f['category']}"))
 
 
@@ -520,7 +534,7 @@ def device_users(device_id):
     for uid in ids:
         db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (uid, device_id))
     db.audit("device_users", device_id=device_id, details={"user_ids": ids})
-    flash("Accès mis à jour.")
+    flash(t("Accès mis à jour."))
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-acces"))
 
 
@@ -541,7 +555,7 @@ def device_revoke(device_id):
     auth.device_or_403(device_id)
     db.execute("UPDATE devices SET revoked = TRUE WHERE id = %s", (device_id,))
     db.audit("device_revoked", device_id=device_id)
-    flash("Jeton révoqué : cette Raspi ne peut plus se synchroniser. Régénère un jeton pour le réactiver.")
+    flash(t("Jeton révoqué : cette Raspi ne peut plus se synchroniser. Régénère un jeton pour le réactiver."))
     return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-jeton"))
 
 
@@ -550,11 +564,11 @@ def device_revoke(device_id):
 def device_delete(device_id):
     device = auth.device_or_403(device_id)
     if request.form.get("confirm_name") != device["name"]:
-        flash("Tape le nom exact de l'appareil pour confirmer la suppression.", "error")
+        flash(t("Tape le nom exact de l'appareil pour confirmer la suppression."), "error")
         return redirect(url_for("web.device_detail", device_id=device_id, _anchor="admin-jeton"))
     db.audit("device_deleted", details={"device_id": device_id, "name": device["name"]})
     db.execute("DELETE FROM devices WHERE id = %s", (device_id,))
-    flash(f"Appareil {device['name']} supprimé.")
+    flash(t("Appareil {name} supprimé.", name=device["name"]))
     return redirect(url_for("web.dashboard"))
 
 
@@ -581,10 +595,10 @@ def user_new():
     username = request.form.get("username", "").strip().lower()
     role = request.form.get("role", "user")
     if not re.fullmatch(r"[a-z0-9._-]{3,40}", username) or role not in ("admin", "user"):
-        flash("Identifiant invalide (3 à 40 caractères : lettres, chiffres, . _ -).", "error")
+        flash(t("Identifiant invalide (3 à 40 caractères : lettres, chiffres, . _ -)."), "error")
         return redirect(url_for("web.users"))
     if db.query("SELECT 1 FROM users WHERE username = %s", (username,), one=True):
-        flash("Cet identifiant existe déjà.", "error")
+        flash(t("Cet identifiant existe déjà."), "error")
         return redirect(url_for("web.users"))
     temp = auth.generate_temp_password()
     row = db.query(
@@ -612,10 +626,10 @@ def user_toggle_active(user_id):
     activate = request.form.get("active") == "1"
     if not activate:
         if user["id"] == g.user["id"]:
-            flash("Tu ne peux pas désactiver ton propre compte.", "error")
+            flash(t("Tu ne peux pas désactiver ton propre compte."), "error")
             return redirect(url_for("web.users"))
         if user["role"] == "admin" and auth.active_admin_count(excluding_user_id=user["id"]) == 0:
-            flash("Impossible : c'est le dernier administrateur actif.", "error")
+            flash(t("Impossible : c'est le dernier administrateur actif."), "error")
             return redirect(url_for("web.users"))
     # La désactivation incrémente session_version : les sessions ouvertes sont coupées immédiatement.
     db.execute("UPDATE users SET active = %s, session_version = session_version + %s WHERE id = %s",
@@ -646,7 +660,7 @@ def user_role(user_id):
     if role not in ("admin", "user"):
         abort(400)
     if user["role"] == "admin" and role == "user" and auth.active_admin_count(excluding_user_id=user["id"]) == 0:
-        flash("Impossible : c'est le dernier administrateur actif.", "error")
+        flash(t("Impossible : c'est le dernier administrateur actif."), "error")
         return redirect(url_for("web.users"))
     db.execute("UPDATE users SET role = %s, session_version = session_version + 1 WHERE id = %s", (role, user_id))
     db.audit("user_role", details={"user_id": user_id, "username": user["username"], "role": role})
@@ -662,7 +676,7 @@ def user_devices(user_id):
     for did in ids:
         db.execute("INSERT INTO user_devices (user_id, device_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (user_id, did))
     db.audit("user_devices", details={"user_id": user_id, "username": user["username"], "device_ids": ids})
-    flash(f"Appareils de {user['username']} mis à jour.")
+    flash(t("Appareils de {name} mis à jour.", name=user["username"]))
     return redirect(url_for("web.users"))
 
 
@@ -675,7 +689,7 @@ def audio():
     # Catégories retirées : affichées seulement s'il leur reste des fichiers, pour pouvoir les supprimer.
     retired = [c for c in manifest.RETIRED_CATEGORIES if any(f["category"] == c for f in files)]
     return render_template("audio.html", files=files, categories=list(manifest.CATEGORIES) + retired,
-                           upload_categories=manifest.CATEGORIES, retired=retired,
+                           upload_categories=[c for c in manifest.CATEGORIES if c != "dua"], retired=retired,
                            labels={**manifest.CATEGORY_LABELS, **manifest.RETIRED_CATEGORIES}, backend=blob.backend())
 
 
@@ -696,7 +710,7 @@ def blob_token():
     elif AGENT_PATH_RE.match(pathname):
         token = blob.generate_client_token(pathname, blob.MAX_AGENT_BYTES)
     else:
-        abort(400, "chemin refusé")
+        abort(400, t("chemin refusé"))
     return jsonify(type="blob.generate-client-token", clientToken=token)
 
 
@@ -756,7 +770,7 @@ def audio_register():
         size = -1
     if (category not in manifest.CATEGORIES or not name.lower().endswith(".mp3") or not SHA256_RE.match(sha256)
             or size <= 0 or not pathname.startswith(f"audio/{category}/") or not _valid_blob_url(url)):
-        return jsonify(ok=False, error="données invalides"), 400
+        return jsonify(ok=False, error=t("données invalides")), 400
     fid = _register_audio(category, name, url, pathname, sha256, size)
     return jsonify(ok=True, id=fid)
 
@@ -771,12 +785,12 @@ def audio_upload_local():
     f = request.files.get("file")
     name = blob.safe_name(f.filename if f else "")
     if category not in manifest.CATEGORIES or not f or not name.lower().endswith(".mp3"):
-        flash("Fichier ou catégorie invalide.", "error")
+        flash(t("Fichier ou catégorie invalide."), "error")
         return redirect(url_for("web.audio"))
     pathname, sha256, size = blob.save_local(f"audio/{category}/{name}", f.stream)
     _register_audio(category, name, url_for("web.local_blob", path=pathname, _external=True), pathname, sha256, size)
-    flash(f"{name} ajouté.")
-    return redirect(url_for("web.audio"))
+    flash(t("{name} ajouté.", name=name))
+    return redirect(url_for("web.audio", _anchor=f"mp3-{category}"))
 
 
 @bp.post("/admin/audio/<int:audio_id>/delete")
@@ -790,8 +804,8 @@ def audio_delete(audio_id):
     try:
         blob.delete([f["url"]])
     except Exception:  # noqa: BLE001
-        flash("Supprimé de la bibliothèque, mais la suppression du fichier dans Blob a échoué.", "error")
-    flash(f"{f['name']} supprimé : les Raspis l'effaceront au prochain passage.")
+        flash(t("Supprimé de la bibliothèque, mais la suppression du fichier dans Blob a échoué."), "error")
+    flash(t("{name} supprimé : les Raspis l'effaceront au prochain passage.", name=f["name"]))
     return redirect(url_for("web.audio"))
 
 
@@ -835,9 +849,9 @@ def city_new():
     except ValueError:
         diyanet_id = None
     if not name or not diyanet_id:
-        flash("Nom et identifiant Diyanet obligatoires.", "error")
+        flash(t("Nom et identifiant Diyanet obligatoires."), "error")
     elif db.query("SELECT 1 FROM cities WHERE name = %s", (name,), one=True):
-        flash("Cette ville existe déjà.", "error")
+        flash(t("Cette ville existe déjà."), "error")
     else:
         row = db.query("INSERT INTO cities (name, diyanet_id) VALUES (%s, %s) RETURNING id", (name, diyanet_id), one=True)
         db.audit("city_added", details={"name": name, "diyanet_id": diyanet_id})
@@ -846,11 +860,11 @@ def city_new():
             official = geo.official_name(name, geo.name_from_label(label))
             db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s, display_name = %s WHERE id = %s",
                        (lat, lon, label, official, row["id"]))
-            where = f" Localisée : {label}."
+            where = t("Localisée : {place}.", place=label)
         except geo.GeoError:
-            where = " Coordonnées introuvables : saisis-les sur la ville pour la Kıble."
+            where = t("Coordonnées introuvables : saisis-les sur la ville pour la Kıble.")
         shown = city_label(db.query("SELECT name, display_name FROM cities WHERE id = %s", (row["id"],), one=True))
-        flash(f"{shown} ajoutée.{where} Clique sur « Mettre à jour » pour récupérer ses horaires.")
+        flash(f'{t("{name} ajoutée.", name=shown)} {where} {t("Clique sur « Mettre à jour maintenant » pour récupérer ses horaires.")}')
     return redirect(url_for("web.cities"))
 
 
@@ -877,15 +891,15 @@ def city_coords(city_id):
             lat = float(request.form.get("lat", "").replace(",", "."))
             lon = float(request.form.get("lon", "").replace(",", "."))
         except ValueError:
-            flash("Latitude et longitude invalides (ex. 48.0703 et 1.3378).", "error")
+            flash(t("Latitude et longitude invalides (ex. 48.0703 et 1.3378)."), "error")
             return back
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            flash("Latitude entre -90 et 90, longitude entre -180 et 180.", "error")
+            flash(t("Latitude entre -90 et 90, longitude entre -180 et 180."), "error")
             return back
         label = "saisie manuelle"
     db.execute("UPDATE cities SET lat = %s, lon = %s, geo_label = %s WHERE id = %s", (lat, lon, label, city_id))
     db.audit("city_coords", details={"city_id": city_id, "lat": lat, "lon": lon, "label": label})
-    flash(f"{city_label(city)} : coordonnées enregistrées ({lat:.4f}, {lon:.4f}) — {label}.")
+    flash(t("{name} : coordonnées enregistrées ({coords}) — {place}.", name=city_label(city), coords=f"{lat:.4f}, {lon:.4f}", place=known(label)))
     return back
 
 
@@ -899,7 +913,7 @@ def city_rename(city_id):
     shown = " ".join(request.form.get("display_name", "").split())[:80] or None
     db.execute("UPDATE cities SET display_name = %s WHERE id = %s", (shown, city_id))
     db.audit("city_renamed", details={"city_id": city_id, "display_name": shown})
-    flash(f"Nom affiché : {city_label({**city, 'display_name': shown})}.")
+    flash(t("Nom affiché : {name}.", name=city_label({**city, "display_name": shown})))
     return redirect(url_for("web.cities", _anchor=f"city-{city_id}"))
 
 
@@ -907,7 +921,7 @@ def city_rename(city_id):
 @admin_required
 def city_delete(city_id):
     if db.query("SELECT 1 FROM devices WHERE city_id = %s", (city_id,), one=True):
-        flash("Des appareils utilisent encore cette ville.", "error")
+        flash(t("Des appareils utilisent encore cette ville."), "error")
     else:
         db.execute("DELETE FROM cities WHERE id = %s", (city_id,))
         db.audit("city_deleted", details={"city_id": city_id})
@@ -920,9 +934,9 @@ def cities_refresh():
     report = diyanet.refresh_all()
     db.audit("prayer_times_refresh", details=report)
     for city, status in report.items():
-        flash(f"{city} : {status}", "error" if status.startswith("échec") else "info")
+        flash(f"{city} : {known(status)}", "error" if status.startswith("échec") else "info")
     if not report:
-        flash("Aucune ville configurée.", "error")
+        flash(t("Aucune ville configurée."), "error")
     return redirect(url_for("web.cities"))
 
 
@@ -950,11 +964,11 @@ def agent_publish_github():
         flash(str(e), "error")
         return redirect(url_for("web.agent"))
     if request.form.get("commit") and request.form["commit"] != latest["commit"]:
-        flash("La branche a changé depuis l'affichage de la page : vérifie la version et republie.", "error")
+        flash(t("La branche a changé depuis l'affichage de la page : vérifie la version et republie."), "error")
         return redirect(url_for("web.agent"))
     _set_agent_release(latest["version"], latest["url"], latest["sha256"],
                        extra={"source": "github", "commit": latest["commit"], "message": latest["commit_message"]})
-    flash(f"Agent {latest['version']} (commit {latest['commit'][:7]}) publié : les Raspis se mettront à jour au prochain passage.")
+    flash(t("Agent {version} (commit {commit}) publié : les Raspis se mettront à jour au prochain passage.", version=latest["version"], commit=latest["commit"][:7]))
     return redirect(url_for("web.agent"))
 
 
@@ -976,7 +990,7 @@ def agent_register():
     sha256 = str(data.get("sha256", "")).lower()
     if (not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version) or not SHA256_RE.match(sha256)
             or not AGENT_PATH_RE.match(data.get("pathname", "")) or not _valid_blob_url(data.get("url", ""))):
-        return jsonify(ok=False, error="données invalides"), 400
+        return jsonify(ok=False, error=t("données invalides")), 400
     _set_agent_release(version, data["url"], sha256)
     return jsonify(ok=True)
 
@@ -989,11 +1003,11 @@ def agent_upload_local():
     version = request.form.get("version", "").strip()
     f = request.files.get("file")
     if not f or not re.fullmatch(r"[0-9A-Za-z._-]{1,30}", version):
-        flash("Version ou fichier invalide.", "error")
+        flash(t("Version ou fichier invalide."), "error")
         return redirect(url_for("web.agent"))
     pathname, sha256, _ = blob.save_local(f"agent/namaz-vakti-{version}.py", f.stream)
     _set_agent_release(version, url_for("web.local_blob", path=pathname, _external=True), sha256)
-    flash(f"Agent {version} publié.")
+    flash(t("Agent {version} publié.", version=version))
     return redirect(url_for("web.agent"))
 
 
@@ -1002,7 +1016,7 @@ def agent_upload_local():
 def agent_clear():
     db.execute("DELETE FROM agent_release WHERE id = 1")
     db.audit("agent_release_cleared")
-    flash("Plus aucune mise à jour d'agent n'est proposée aux Raspis.")
+    flash(t("Plus aucune mise à jour d'agent n'est proposée aux Raspis."))
     return redirect(url_for("web.agent"))
 
 

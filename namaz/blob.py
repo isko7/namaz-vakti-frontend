@@ -16,6 +16,8 @@ import time
 
 import requests
 
+from .i18n import t
+
 BLOB_API_URL = os.environ.get("VERCEL_BLOB_API_URL", "https://vercel.com/api/blob")
 BLOB_API_VERSION = "13"
 LOCAL_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".local-blob")
@@ -38,11 +40,9 @@ def check_token():
     token = rw_token()
     if re.fullmatch(r"vercel_blob_rw_[A-Za-z0-9]+_[A-Za-z0-9]+", token):
         return token
-    raise BlobConfigError(
-        "BLOB_READ_WRITE_TOKEN n'a pas le format attendu « vercel_blob_rw_<id>_<secret> » "
-        f"(la valeur actuelle commence par « {token[:15]}… », {len(token)} caractères). "
-        "Recopie-le depuis Vercel → Storage → ton store Blob → .env.local, puis redéploie."
-    )
+    raise BlobConfigError(t(
+        "BLOB_READ_WRITE_TOKEN n'a pas le format attendu « {format} » (la valeur actuelle commence par « {start}… », {n} caractères). Recopie-le depuis Vercel → Storage → ton store Blob → .env.local, puis redéploie.",
+        format="vercel_blob_rw_<id>_<secret>", start=token[:15], n=len(token)))
 
 
 def backend():

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Nouvelle Raspi{% endblock %}
+{% block title %}{{ t("Nouvelle Raspi") }}{% endblock %}
 {% block content %}
 <form method="post" class="card narrow">
-  <h1>Déclarer une Raspi</h1>
+  <h1>{{ t("Déclarer une Raspi") }}</h1>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Nom <input name="name" required placeholder="ex. mosquee-chateaudun"></label>
-  <label>Ville
-    <select name="city_id"><option value="">— aucune —</option>
+  <label>{{ t("Nom") }} <input name="name" required placeholder="{{ t("ex. mosquee-chateaudun") }}"></label>
+  <label>{{ t("Ville") }}
+    <select name="city_id"><option value="">{{ t("— aucune —") }}</option>
       {% for c in cities %}<option value="{{ c.id }}">{{ c | cityname }}</option>{% endfor %}
     </select>
   </label>
-  <button>Créer</button>
-  <p class="muted">Le jeton de la Raspi s'affichera une seule fois à l'étape suivante.</p>
+  <button>{{ t("Créer") }}</button>
+  <p class="muted">{{ t("Le jeton de la Raspi s'affichera une seule fois à l'étape suivante.") }}</p>
 </form>
 {% endblock %}

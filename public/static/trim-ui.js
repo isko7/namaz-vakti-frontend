@@ -6,7 +6,8 @@ const root = document.getElementById("trim-config");
 if (root) {
   const cfg = root.dataset;
   const csrf = () => document.querySelector('meta[name="csrf-token"]').content;
-  const fmt = (s) => `${s.toFixed(2).replace(".", ",")} s`;
+  const LOCALE = { ar: "ar-u-nu-latn" }[document.documentElement.lang] || document.documentElement.lang;
+  const fmt = (s) => `${s.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${document.documentElement.lang === "ar" ? "ث" : "s"}`;
 
   /** Remplace le MP3 (même nom, même catégorie) par sa version coupée. */
   async function replace(file, blob, onStatus) {
@@ -21,7 +22,7 @@ if (root) {
       form.append("csrf_token", csrf());
       form.append("category", file.category);
       form.append("file", upload);
-      onStatus("envoi…");
+      onStatus(t("envoi…"));
       const res = await fetch(cfg.localUploadUrl, { method: "POST", body: form, credentials: "same-origin" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     }
@@ -108,15 +109,15 @@ if (root) {
       g.lineTo(x(player.currentTime), 7 * devicePixelRatio);
       g.fill();
     }
-    info.textContent = `Silence détecté : ${fmt(silence)} — le fichier commencera à ${fmt(cut)}`
-      + (!player.paused ? ` · lecture : ${fmt(player.currentTime)}` : "");
+    info.textContent = t("Silence détecté : {silence} — le fichier commencera à {cut}", { silence: fmt(silence), cut: fmt(cut) })
+      + (!player.paused ? ` · ${t("lecture : {time}", { time: fmt(player.currentTime) })}` : "");
     apply.disabled = cut < 0.05;
   }
 
   document.querySelectorAll(".trim-btn").forEach((btn) => btn.addEventListener("click", async () => {
     const file = fileOf(btn);
-    dlg.querySelector("h2").textContent = `Couper le silence — ${file.name}`;
-    status.textContent = "Analyse du fichier…";
+    dlg.querySelector("h2").textContent = t("Couper le silence — {name}", { name: file.name });
+    status.textContent = t("Analyse du fichier…");
     info.textContent = "";
     current = null;
     apply.disabled = true;
@@ -127,10 +128,10 @@ if (root) {
       current = { file, ...a, env: envelope(a.audio, VIEW, 400) };
       slider.max = Math.min(VIEW, a.audio.duration).toFixed(2);
       slider.value = a.cut;
-      status.textContent = a.silence < MIN_SILENCE ? "Pas de silence notable au début : rien à couper." : "";
+      status.textContent = a.silence < MIN_SILENCE ? t("Pas de silence notable au début : rien à couper.") : "";
       draw();
     } catch (e) {
-      status.textContent = `Analyse impossible : ${e.message}`;
+      status.textContent = t("Analyse impossible : {err}", { err: e.message });
     }
   }));
 
@@ -146,14 +147,14 @@ if (root) {
     if (!current) return;
     if (!player.paused) { stopPreview(); return; }
     player.playFrom(current.audio, current.cut, stopPreview);
-    preview.textContent = "⏸ Pause";
+    preview.textContent = t("⏸ Pause");
     cancelAnimationFrame(raf);
     follow();
   });
   function stopPreview() {
     player.stop();
     cancelAnimationFrame(raf);
-    preview.textContent = "▶ Écouter à partir du point de coupe";
+    preview.textContent = t("▶ Écouter à partir du point de coupe");
     draw();
   }
   dlg.addEventListener("close", stopPreview);
@@ -164,11 +165,11 @@ if (root) {
     apply.disabled = true;
     try {
       const { blob, cutAt } = cutMp3(current.buffer, current.cut);
-      status.textContent = `Coupé à ${fmt(cutAt)}…`;
-      await replace(current.file, blob, (m) => { status.textContent = `Remplacement : ${m}`; });
+      status.textContent = t("Coupé à {time}…", { time: fmt(cutAt) });
+      await replace(current.file, blob, (m) => { status.textContent = t("Remplacement : {status}", { status: m }); });
       location.reload();
     } catch (e) {
-      status.textContent = `Échec : ${e.message}`;
+      status.textContent = t("Échec : {err}", { err: e.message });
       apply.disabled = false;
     }
   });
@@ -180,15 +181,15 @@ if (root) {
     scanBtn.disabled = true;
     const files = [...document.querySelectorAll(".trim-btn")].map(fileOf);
     results.innerHTML = `<p class="muted" id="trim-progress"></p><div class="table-wrap"><table class="compact"><thead>
-      <tr><th></th><th>Fichier</th><th>Silence au début</th><th>État</th></tr></thead><tbody></tbody></table></div>`;
+      <tr><th></th><th>${t("Fichier")}</th><th>${t("Silence au début")}</th><th>${t("État")}</th></tr></thead><tbody></tbody></table></div>`;
     const tbody = results.querySelector("tbody");
     const progress = document.getElementById("trim-progress");
     const found = [];
     for (const [i, f] of files.entries()) {
-      progress.textContent = `Analyse ${i + 1} / ${files.length} : ${f.name}`;
+      progress.textContent = t("Analyse {i} / {n} : {name}", { i: i + 1, n: files.length, name: f.name });
       const tr = document.createElement("tr");
       tr.innerHTML = "<td></td><td></td><td></td><td></td>";
-      tr.children[1].textContent = f.name;
+      tr.children[1].append(Object.assign(document.createElement("bdi"), { textContent: f.name, dir: "ltr" }));
       tbody.appendChild(tr);
       try {
         const a = await analyse(f.url);
@@ -196,21 +197,21 @@ if (root) {
         if (a.silence >= MIN_SILENCE) {
           const cb = Object.assign(document.createElement("input"), { type: "checkbox", checked: true });
           tr.children[0].appendChild(cb);
-          tr.children[3].textContent = "à couper";
+          tr.children[3].textContent = t("à couper");
           found.push({ f, a, cb, tr });
         } else {
-          tr.children[3].textContent = "ok";
+          tr.children[3].textContent = t("ok");
           tr.classList.add("muted");
         }
       } catch (e) {
-        tr.children[3].textContent = `analyse impossible : ${e.message}`;
+        tr.children[3].textContent = t("analyse impossible : {err}", { err: e.message });
       }
     }
     progress.textContent = found.length
-      ? `${found.length} fichier(s) avec plus de ${fmt(MIN_SILENCE)} de silence au début.`
-      : "Aucun fichier n'a de silence notable au début.";
+      ? t("{n} fichier(s) avec plus de {time} de silence au début.", { n: found.length, time: fmt(MIN_SILENCE) })
+      : t("Aucun fichier n'a de silence notable au début.");
     if (found.length) {
-      const go = Object.assign(document.createElement("button"), { textContent: "✂ Couper la sélection" });
+      const go = Object.assign(document.createElement("button"), { textContent: t("✂ Couper la sélection") });
       results.appendChild(go);
       go.addEventListener("click", async () => {
         go.disabled = true;
@@ -219,13 +220,13 @@ if (root) {
           try {
             const { blob, cutAt } = cutMp3(a.buffer, a.cut);
             await replace(f, blob, (m) => { tr.children[3].textContent = m; });
-            tr.children[3].textContent = `coupé à ${fmt(cutAt)} ✔`;
+            tr.children[3].textContent = t("coupé à {time} ✔", { time: fmt(cutAt) });
           } catch (e) {
-            tr.children[3].textContent = `échec : ${e.message}`;
+            tr.children[3].textContent = t("échec : {err}", { err: e.message });
           }
         }
-        progress.textContent = "Terminé : les Raspis téléchargeront les nouvelles versions au prochain passage.";
-        const reload = Object.assign(document.createElement("button"), { textContent: "Recharger la page", className: "secondary" });
+        progress.textContent = t("Terminé : les Raspis téléchargeront les nouvelles versions au prochain passage.");
+        const reload = Object.assign(document.createElement("button"), { textContent: t("Recharger la page"), className: "secondary" });
         reload.addEventListener("click", () => location.reload());
         go.replaceWith(reload);
       });

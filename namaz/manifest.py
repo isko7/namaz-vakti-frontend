@@ -5,17 +5,18 @@ import os
 
 from . import db, hijri
 
-CATEGORIES = ("sabah", "aksam", "ezan", "bird", "alert10", "alert45", "sala")
+CATEGORIES = ("sabah", "aksam", "ezan", "dua", "alert10", "alert45", "bird", "sala")
 # Catégories retirées : plus envoyées aux Raspis ni proposées à l'ajout. Leurs anciens fichiers restent
 # listés sur la page MP3 pour pouvoir les supprimer (la contrainte SQL les accepte toujours).
 RETIRED_CATEGORIES = {"iftar": "Son d'iftar (retiré : plus joué par les Raspis)"}
 # Nom court affiché (orthographe turque).
-CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "bird": "Bird", "alert10": "Alert10",
+CATEGORY_NAMES = {"sabah": "Sabah", "aksam": "Akşam", "ezan": "Ezan", "dua": "Ezan duası", "bird": "Bird", "alert10": "Alert10",
                   "alert45": "Alert45", "iftar": "İftar", "sala": "Salâ"}
 CATEGORY_LABELS = {
     "sabah": "Ezan du matin (imsak)",
     "aksam": "Ezan du soir (akşam)",
     "ezan": "Ezan (öğle, ikindi, yatsı)",
+    "dua": "Dua après chaque ezan",
     "bird": "Lever du soleil (oiseaux)",
     "alert10": "Alerte 10 min avant",
     "alert45": "Alerte 45 min avant",
@@ -156,6 +157,8 @@ def build(device):
             "alert10": bool(settings.get("alert10", True)),
             "alert45": bool(settings.get("alert45", True)),
         },
+        # Ezan duası : lue juste après chaque ezan (agent >= 2.0.7). Active par défaut, sans choix par créneau.
+        "after_ezan": {"dua": bool(settings.get("dua", True))},
         "specials": specials_for(days_times, settings),
         "files": [_file_entry(by_id[fid]) for fid in sorted(needed)],
         "playlists": playlists,

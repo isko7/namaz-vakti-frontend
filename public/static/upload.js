@@ -27,7 +27,7 @@ async function postJson(url, body) {
   if (!res.ok) {
     let detail = "";
     try { detail = (await res.json()).error || ""; } catch { /* réponse non JSON */ }
-    throw new Error(detail || `HTTP ${res.status} sur ${url}`);
+    throw new Error(detail || t("HTTP {status} sur {url}", { status: res.status, url }));
   }
   return res.json();
 }
@@ -46,9 +46,9 @@ function putBlob(pathname, file, clientToken, onProgress) {
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
-      else reject(new Error(`Blob a refusé l'envoi (HTTP ${xhr.status}) ${xhr.responseText.slice(0, 200)}`));
+      else reject(new Error(`${t("Blob a refusé l'envoi")} (HTTP ${xhr.status}) ${xhr.responseText.slice(0, 200)}`));
     };
-    xhr.onerror = () => reject(new Error("erreur réseau pendant l'envoi"));
+    xhr.onerror = () => reject(new Error(t("erreur réseau pendant l'envoi")));
     xhr.send(file);
   });
 }
@@ -56,19 +56,19 @@ function putBlob(pathname, file, clientToken, onProgress) {
 export async function uploadToBlob({ file, folder, fileName, tokenUrl, registerUrl, extra = {}, onStatus = () => {} }) {
   const name = fileName || safeName(file.name);
   const pathname = `${folder}/${name}`;
-  onStatus("calcul du checksum…");
+  onStatus(t("calcul du checksum…"));
   const sha256 = await sha256Hex(file);
-  onStatus("autorisation…");
+  onStatus(t("autorisation…"));
   const { clientToken } = await postJson(tokenUrl, {
     type: "blob.generate-client-token",
     payload: { pathname, clientPayload: null, multipart: false },
   });
-  const result = await putBlob(pathname, file, clientToken, (p) => onStatus(`envoi ${p} %`));
-  onStatus("enregistrement…");
+  const result = await putBlob(pathname, file, clientToken, (p) => onStatus(t("envoi {p} %", { p })));
+  onStatus(t("enregistrement…"));
   const reg = await postJson(registerUrl, {
     ...extra, name, sha256, size: file.size, url: result.url, pathname: result.pathname,
   });
-  if (!reg.ok) throw new Error(reg.error || "enregistrement refusé");
-  onStatus("terminé ✔");
+  if (!reg.ok) throw new Error(reg.error || t("enregistrement refusé"));
+  onStatus(t("terminé ✔"));
   return reg;
 }

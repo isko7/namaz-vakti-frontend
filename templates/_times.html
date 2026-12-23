@@ -5,39 +5,39 @@
 <div class="week-status muted" aria-live="polite"></div>
 <div class="table-wrap">
 <table class="week">
-  <thead><tr><th>Jour</th>
-    <th title="Imsak (aube)">İmsak</th><th title="Lever du soleil">Güneş</th><th title="Midi">Öğle</th>
-    <th title="Après-midi">İkindi</th><th title="Coucher du soleil">Akşam</th><th title="Nuit">Yatsı</th></tr></thead>
+  <thead><tr><th>{{ t("Jour") }}</th>
+    {% for name, hint in [("İmsak", t("Imsak (aube)")), ("Güneş", t("Lever du soleil")), ("Öğle", t("Midi")), ("İkindi", t("Après-midi")), ("Akşam", t("Coucher du soleil")), ("Yatsı", t("Nuit"))] %}<th title="{{ hint }}">{{ t(name) }}</th>{% endfor %}</tr></thead>
   <tbody>
   {% for d in week %}
     <tr data-date="{{ d.date }}">
       {% set holy = (d.events or []) | selectattr('type', 'in', ['kandil', 'bayram', 'arife', 'yilbasi', 'asure']) | list %}
       {% set ramazan = (d.events or []) | selectattr('type', 'equalto', 'ramazan') | list %}
-      <th scope="row" {% if d.hijri %}title="{{ d.hijri }}"{% endif %}><span class="wd">{{ d.weekday }}</span> {{ d.day }}
-        {% for e in holy %}<span class="day-mark {{ e.type }}" title="{{ e.name }}{{ ' (ce soir)' if e.type == 'kandil' }}">✦ <span class="day-mark-name">{{ e.name }}</span></span>{% endfor %}
-        {% if ramazan and not holy %}<span class="day-mark ramazan" title="{{ ramazan[0].name }}">☾ <span class="day-mark-name">Ramazan</span></span>{% endif %}</th>
-      {% for key, name in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
-        {% set t = d.times.get(key, '') %}
-        {% if schedule is not none and key != 'sunrise' and t %}
+      <th scope="row" data-today="{{ t("aujourd'hui") }}" {% if d.hijri %}title="{{ d.hijri }}"{% endif %}><span class="wd">{{ d.weekday }}</span> {{ d.day }}
+        {% for e in holy %}<span class="day-mark {{ e.type }}" title="{{ t("{name} (ce soir)", name=e.name | evname) if e.type == 'kandil' else e.name | evname }}">✦ <span class="day-mark-name">{{ e.name | evname }}</span></span>{% endfor %}
+        {% if ramazan and not holy %}<span class="day-mark ramazan" title="{{ ramazan[0].name | evname }}">☾ <span class="day-mark-name">{{ t("Ramazan") }}</span></span>{% endif %}</th>
+      {% for key, prayer in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
+        {% set name = t(prayer) %}
+        {% set hm = d.times.get(key, '') %}
+        {% if schedule is not none and key != 'sunrise' and hm %}
           {% set slot = schedule.get(d.date ~ '|' ~ key) %}
           {% set p = plan.get(d.date ~ '|' ~ key) %}
-          {% set past = (d.date ~ ' ' ~ t) <= now_local %}
-          <td data-time="{{ t }}" data-name="{{ name }}" class="slot-cell{{ ' assigned' if slot }}{{ ' past' if past }}">
-            {% if past %}<span class="slot-time">{{ t }}</span>
+          {% set past = (d.date ~ ' ' ~ hm) <= now_local %}
+          <td data-time="{{ hm }}" data-name="{{ name }}" class="slot-cell{{ ' assigned' if slot }}{{ ' past' if past }}">
+            {% if past %}<span class="slot-time">{{ hm }}</span>
               {% if slot %}<span class="slot-label" title="{{ slot.name }}">♪ {{ slot.name }}</span>{% endif %}
             {% else %}
             <button type="button" class="slot-btn" data-date="{{ d.date }}" data-prayer="{{ key }}"
-                    data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ t }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
-                    title="{% if slot %}Ezan choisi : {{ slot.name }} — cliquer pour changer{% elif p %}Prévu par la rotation : {{ p.name }} — cliquer pour choisir un autre ezan{% else %}Choisir l'ezan joué à {{ name }} {{ t }}{% endif %}">
-              <span class="slot-time">{{ t }}</span>
-              {% if key == 'isha' and specials_on.get('sala') and (holy | selectattr('type', 'equalto', 'kandil') | list) %}<span class="slot-special" title="Salâ de Kandil avant l'ezan">☾ salâ</span>{% endif %}
-              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="pas encore sur la Raspi">⏳</span>{% endif %}</span>
+                    data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ hm }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
+                    title="{% if slot %}{{ t("Ezan choisi : {name} — cliquer pour changer", name=slot.name) }}{% elif p %}{{ t("Prévu par la rotation : {name} — cliquer pour choisir un autre ezan", name=p.name) }}{% else %}{{ t("Choisir l'ezan joué à {prayer} {time}", prayer=name, time=hm) }}{% endif %}">
+              <span class="slot-time">{{ hm }}</span>
+              {% if key == 'isha' and specials_on.get('sala') and (holy | selectattr('type', 'equalto', 'kandil') | list) %}<span class="slot-special" title="{{ t("Salâ de Kandil avant l'ezan") }}">☾ {{ t("salâ") }}</span>{% endif %}
+              {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="{{ t("pas encore sur la Raspi") }}">⏳</span>{% endif %}</span>
               {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}
             </button>
             {% endif %}
           </td>
         {% else %}
-          <td data-time="{{ t }}" data-name="{{ name }}">{{ t or '—' }}</td>
+          <td data-time="{{ hm }}" data-name="{{ name }}">{{ hm or '—' }}</td>
         {% endif %}
       {% endfor %}
     </tr>
@@ -45,8 +45,8 @@
   </tbody>
 </table>
 </div>
-{% if week | length < 7 %}<p class="muted">Seulement {{ week | length }} jour(s) connu(s) : lance « Mettre à jour maintenant ».</p>{% endif %}
+{% if week | length < 7 %}<p class="muted">{{ t("Seulement {n} jour(s) connu(s) : lance « Mettre à jour maintenant ».", n=week | length) }}</p>{% endif %}
 {% else %}
-<p class="muted">Aucun horaire connu pour les prochains jours. Lance « Mettre à jour maintenant » sur la page Villes.</p>
+<p class="muted">{{ t("Aucun horaire connu pour les prochains jours. Lance « Mettre à jour maintenant » sur la page Villes.") }}</p>
 {% endif %}
 {% endmacro %}
