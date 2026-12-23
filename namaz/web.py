@@ -690,7 +690,7 @@ def audio():
     # Catégories retirées : affichées seulement s'il leur reste des fichiers, pour pouvoir les supprimer.
     retired = [c for c in manifest.RETIRED_CATEGORIES if any(f["category"] == c for f in files)]
     return render_template("audio.html", files=files, categories=list(manifest.CATEGORIES) + retired,
-                           upload_categories=[c for c in manifest.CATEGORIES if c != "dua"], retired=retired,
+                           upload_categories=manifest.CATEGORIES, retired=retired,
                            labels={**manifest.CATEGORY_LABELS, **manifest.RETIRED_CATEGORIES}, backend=blob.backend())
 
 
