@@ -4,9 +4,10 @@ import os
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from flask import Flask, g, render_template, url_for
+from flask import Flask, g, redirect, render_template, request, url_for
 
-from namaz import api, auth, db, web
+from namaz import api, auth, db, i18n, web
+from namaz.i18n import t
 
 TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
 
@@ -31,8 +32,8 @@ app.teardown_appcontext(db.close_db)
 
 @app.before_request
 def before_request():
-    from flask import request
-    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline"):
+    i18n.load_language()
+    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "set_language"):
         return
     auth.load_current_user()
     auth.check_csrf()
@@ -51,6 +52,7 @@ def inject():
     return {"csrf_token": auth.csrf_token, "current_user": g.get("user"), "is_admin": auth.is_admin}
 
 
+i18n.init_app(app)
 app.add_template_filter(web.cap, "cap")
 app.add_template_filter(web.city_label, "cityname")
 app.add_template_filter(web.category_name, "catname")
@@ -74,17 +76,17 @@ def local_time(value, fmt="%d/%m/%Y %H:%M"):
 @app.template_filter("ago")
 def ago(value):
     if not value:
-        return "jamais"
+        return t("jamais")
     if isinstance(value, str):
         value = datetime.fromisoformat(value)
     s = int((datetime.now(timezone.utc) - value).total_seconds())
     if s < 60:
-        return f"il y a {max(s, 0)} s"
+        return t("il y a {n} s", n=max(s, 0))
     if s < 3600:
-        return f"il y a {s // 60} min"
+        return t("il y a {n} min", n=s // 60)
     if s < 86400:
-        return f"il y a {s // 3600} h"
-    return f"il y a {s // 86400} j"
+        return t("il y a {n} h", n=s // 3600)
+    return t("il y a {n} j", n=s // 86400)
 
 
 @app.template_filter("filesize")
@@ -94,9 +96,9 @@ def filesize(n):
     n = float(n)
     for unit in ("o", "Ko", "Mo", "Go"):
         if n < 1024:
-            return f"{n:.0f} {unit}" if unit == "o" else f"{n:.1f} {unit}"
+            return f"{n:.0f} {t(unit)}" if unit == "o" else f"{n:.1f} {t(unit)}"
         n /= 1024
-    return f"{n:.1f} To"
+    return f"{n:.1f} {t('To')}"
 
 
 @app.get("/favicon.ico")
@@ -115,9 +117,9 @@ def web_manifest():
         "id": "/",
         "name": "Namaz Vakti",
         "short_name": "Namaz Vakti",
-        "description": "Horaires de prière, compte à rebours avant l'ezan, Kıble et calendrier hégirien ; pilotage des Raspis.",
-        "lang": "fr",
-        "dir": "ltr",
+        "description": t("Horaires de prière, compte à rebours avant l'ezan, Kıble et calendrier hégirien ; pilotage des Raspis."),
+        "lang": i18n.current(),
+        "dir": i18n.direction(),
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
@@ -128,7 +130,7 @@ def web_manifest():
                   icon("icon-maskable-192.png", "192x192", "maskable"), icon("icon-maskable-512.png", "512x512", "maskable")],
     }
     resp = app.response_class(json.dumps(data, ensure_ascii=False), mimetype="application/manifest+json")
-    resp.headers["Cache-Control"] = "public, max-age=3600"
+    resp.headers["Cache-Control"] = "private, max-age=3600"   # dépend de la langue (cookie)
     return resp
 
 
@@ -142,17 +144,34 @@ def service_worker():
     return resp
 
 
+OFFLINE_TEXTS = {"title": "Pas de connexion", "down": "Namaz Vakti n'est pas joignable pour le moment.",
+                 "raspi": "Les Raspis continuent de jouer l'ezan à l'heure : elles gardent les horaires de la semaine.", "retry": "Réessayer"}
+
+
 @app.get("/offline")
 def offline():
     """Page affichée par le service worker quand le réseau manque (mise en cache à l'installation)."""
-    return render_template("offline.html")
+    texts = {code: {k: i18n.translate_to(code, msg) for k, msg in OFFLINE_TEXTS.items()} for code in i18n.COLUMNS}
+    return render_template("offline.html", offline_texts=texts)
+
+
+@app.get("/lang/<code>")
+def set_language(code):
+    """Change la langue (cookie d'un an) et revient à la page d'origine. Utilisée sans JavaScript ; sinon app.js s'en charge."""
+    target = request.args.get("next", "/")
+    if not target.startswith("/") or target.startswith(("//", "/\\")):   # jamais vers un autre site
+        target = "/"
+    resp = redirect(target)
+    if code in i18n.LANGUAGES:
+        resp.set_cookie(i18n.COOKIE, code, max_age=i18n.COOKIE_MAX_AGE, samesite="Lax", secure=bool(os.environ.get("VERCEL")))
+    return resp
 
 
 @app.errorhandler(403)
 def forbidden(e):
-    return render_template("error.html", code=403, message="Accès refusé."), 403
+    return render_template("error.html", code=403, message=t("Accès refusé.")), 403
 
 
 @app.errorhandler(404)
 def not_found(e):
-    return render_template("error.html", code=404, message="Page introuvable."), 404
+    return render_template("error.html", code=404, message=t("Page introuvable.")), 404

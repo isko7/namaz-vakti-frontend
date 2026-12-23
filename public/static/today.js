@@ -12,9 +12,16 @@ const dataEl = document.getElementById("today-data");
 const DATA = dataEl ? JSON.parse(dataEl.textContent) : null;
 const TZ = (DATA && DATA.tz) || document.documentElement.dataset.tz || "Europe/Paris";
 const PRAYERS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
-const NAMES = { fajr: "İmsak", sunrise: "Güneş", dhuhr: "Öğle", asr: "İkindi", maghrib: "Akşam", isha: "Yatsı" };
+const t = window.t;   // traduction (base.html) : le texte français est la clé
+// Dates dans la langue de l'interface, chiffres occidentaux partout (comme les horaires).
+const LOCALE = { fr: "fr-FR", tr: "tr-TR", en: "en-GB", es: "es-ES", de: "de-DE", ar: "ar-u-ca-gregory-nu-latn" }[document.documentElement.lang] || "fr-FR";
+const relFmt = new Intl.RelativeTimeFormat(LOCALE, { numeric: "auto" });   // « il y a 5 minutes », « in 12 Tagen »
+const NAMES = { fajr: t("İmsak"), sunrise: t("Güneş"), dhuhr: t("Öğle"), asr: t("İkindi"), maghrib: t("Akşam"), isha: t("Yatsı") };
 const MONTHS = ["Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir",
-  "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce"];
+  "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce"].map((m) => t(m));
+// Nom d'un jour saint, le nombre étant remis à sa place : « Ramazan Bayramı (1. gün) ».
+const evName = (name) => { const m = /\d+/.exec(name); return m ? t(name.replace(m[0], "{n}"), { n: m[0] }) : t(name); };
+const nb = (s) => s.replace(/ /g, "\u00a0");   // « dans 12 j » ne se coupe pas en fin de ligne
 const DAY = 86400;
 const SVGNS = "http://www.w3.org/2000/svg";
 const days = DATA ? DATA.days : [];
@@ -40,15 +47,15 @@ const realMs = (wallSec) => Date.now() + (wallSec - nowWall()) * 1000;   // heur
 const pad = (n) => String(Math.floor(n)).padStart(2, "0");
 const hms = (s) => { s = Math.max(0, Math.floor(s)); return `${pad(s / 3600)}:${pad((s % 3600) / 60)}:${pad(s % 60)}`; };
 // Durée compacte « 10 h 05 » (bloc étroit du mobile).
-const hm = (s) => { const m = Math.max(0, Math.round(s / 60)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
+const hm = (s) => { const m = Math.max(0, Math.round(s / 60)); return t("{h} h {m}", { h: Math.floor(m / 60), m: String(m % 60).padStart(2, "0") }); };
 const human = (s) => {
   s = Math.max(0, Math.round(s / 60)) * 60;
   const d = Math.floor(s / DAY), h = Math.floor((s % DAY) / 3600), m = Math.floor((s % 3600) / 60);
-  return [d ? `${d} j` : "", h ? `${h} h` : "", !d && m ? `${m} min` : ""].filter(Boolean).join(" ") || "moins d'une minute";
+  return [d ? t("{n} j", { n: d }) : "", h ? t("{n} h", { n: h }) : "", !d && m ? t("{n} min", { n: m }) : ""].filter(Boolean).join(" ") || t("moins d'une minute");
 };
 const fmtTime = (ms) => new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
 const dateFr = (iso, opts = { weekday: "long", day: "numeric", month: "long" }) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", ...opts }).format(new Date(wall(iso) * 1000));
+  new Intl.DateTimeFormat(LOCALE, { timeZone: "UTC", ...opts }).format(new Date(wall(iso) * 1000));
 const capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const dayOf = (iso) => days.find((d) => d.date === iso);
 const at = (iso, prayer) => { const d = dayOf(iso); return d && d.times[prayer] ? wall(iso, d.times[prayer]) : null; };
@@ -116,8 +123,8 @@ const moonPhase = (ms = Date.now()) => {
   const synodic = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
   return ((((ms - ref) / 86400000) / synodic) % 1 + 1) % 1;   // 0 = nouvelle, 0,5 = pleine
 };
-const PHASES = ["Nouvelle lune", "Premier croissant", "Premier quartier", "Lune gibbeuse croissante", "Pleine lune",
-  "Lune gibbeuse décroissante", "Dernier quartier", "Dernier croissant"];
+const PHASES = [t("Nouvelle lune"), t("Premier croissant"), t("Premier quartier"), t("Lune gibbeuse croissante"), t("Pleine lune"),
+  t("Lune gibbeuse décroissante"), t("Dernier quartier"), t("Dernier croissant")];
 function moonSvg(phase, size = 18) {
   const r = 10, c = 12, k = Math.cos(2 * Math.PI * phase), rx = Math.abs(k) * r, waxing = phase < 0.5;
   const outer = waxing ? 1 : 0, inner = waxing ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0);
@@ -144,6 +151,8 @@ function holyUpcoming(fromIso, limitDays = 365) {
   }
   return out;
 }
+// « demain », « dans 12 j » ; hors français, la tournure (et l'accord) vient du navigateur.
+const inDays = (n) => nb(LOCALE !== "fr-FR" ? relFmt.format(n, "day") : n === 0 ? "aujourd'hui" : n === 1 ? "demain" : `dans ${n} j`);
 let upcomingCache = null;
 function renderHeader() {
   const iso = todayIso();
@@ -157,15 +166,15 @@ function renderHeader() {
   if (!chips) return;
   const items = [];
   for (const e of eventsOf(iso)) {
-    if (e.type === "kandil") items.push(["kandil", `✦ Ce soir : ${e.name}`]);
-    else if (e.type === "bayram") items.push(["bayram", `☪ ${e.name} · Bayramınız mübarek olsun`]);
-    else if (e.type === "arife") items.push(["bayram", `☪ ${e.name}`]);
-    else if (e.type === "ramazan") items.push(["ramazan", `☾ ${e.name} · Hayırlı Ramazanlar`]);
-    else items.push(["info", `✧ ${e.name}`]);
+    if (e.type === "kandil") items.push(["kandil", `✦ ${t("Ce soir : {name}", { name: evName(e.name) })}`]);
+    else if (e.type === "bayram") items.push(["bayram", `☪ ${evName(e.name)} · ${t("Bayramınız mübarek olsun")}`]);
+    else if (e.type === "arife") items.push(["bayram", `☪ ${evName(e.name)}`]);
+    else if (e.type === "ramazan") items.push(["ramazan", `☾ ${evName(e.name)} · ${t("Hayırlı Ramazanlar")}`]);
+    else items.push(["info", `✧ ${evName(e.name)}`]);
   }
   const next = upcomingCache.find((u) => u.i > 0);
-  if (next) items.push(["soft", `Prochain jour saint : ${next.name} ${next.i === 1 ? "demain" : `dans\u00a0${next.i}\u00a0j`}${next.exact ? "" : "\u00a0≈"}`]);
-  chips.innerHTML = items.slice(0, 3).map(([cls, t]) => `<button type="button" class="chip ${cls}" data-open-cal>${t}</button>`).join("");
+  if (next) items.push(["soft", t("Prochain jour saint : {name} {when}", { name: evName(next.name), when: inDays(next.i) }) + (next.exact ? "" : "\u00a0≈")]);
+  chips.innerHTML = items.slice(0, 3).map(([cls, text]) => `<button type="button" class="chip ${cls}" data-open-cal>${text}</button>`).join("");
   chips.querySelectorAll("[data-open-cal]").forEach((b) => b.addEventListener("click", () => {
     const cal = document.getElementById("hijri-cal");
     if (cal) { cal.open = true; cal.scrollIntoView({ behavior: "smooth", block: "start" }); }
@@ -229,37 +238,37 @@ function setRing(p) {
 }
 if (ring && "ResizeObserver" in window) new ResizeObserver(layoutRing).observe(countdown);
 function tickTiles() {
-  const t = timeFmt.format(new Date());
-  ncTime.innerHTML = `${t.slice(0, 5)}<span class="sec">:${t.slice(6, 8)}</span>`;
+  const clock = timeFmt.format(new Date());
+  ncTime.innerHTML = `${clock.slice(0, 5)}<span class="sec">:${clock.slice(6, 8)}</span>`;
   const now = nowWall();
   const cur = currentVakit(now);
-  if (heroNow) heroNow.textContent = cur ? `${NAMES[cur]} en cours` : "Heure de Paris";
+  if (heroNow) heroNow.textContent = cur ? t("{name} en cours", { name: NAMES[cur] }) : t("Heure de Paris");
   if (!countdown) return;
   const iso = todayIso(), tomorrow = addDays(iso, 1);
   const fajr = at(iso, "fajr"), maghrib = at(iso, "maghrib"), fajrTomorrow = at(tomorrow, "fajr");
-  let label, target, sub, mode = "";
+  let label, target, sub, mode = "", file = false;
   // Textes courts, même forme que « Öğle · 12:58 » : ils tiennent dans les blocs étroits du mobile.
   if (isRamazan(iso) && fajr && now < fajr) {
     mode = "sahur"; target = fajr; label = `${NAMES.fajr} · ${dayOf(iso).times.fajr}`;
-    sub = "Fin du sahur";
+    sub = t("Fin du sahur");
   } else if (isRamazan(iso) && maghrib && now < maghrib) {
-    mode = "iftar"; target = maghrib; label = `İftar · ${dayOf(iso).times.maghrib}`;
-    sub = fajr ? `Jeûne de ${hm(maghrib - fajr)}` : "Hayırlı iftarlar";
+    mode = "iftar"; target = maghrib; label = `${t("İftar")} · ${dayOf(iso).times.maghrib}`;
+    sub = fajr ? t("Jeûne de {duration}", { duration: hm(maghrib - fajr) }) : t("Hayırlı iftarlar");
   } else if (isRamazan(tomorrow) && fajrTomorrow && now < fajrTomorrow && (!maghrib || now >= maghrib)) {
     mode = "sahur"; target = fajrTomorrow; label = `${NAMES.fajr} · ${dayOf(tomorrow).times.fajr}`;
-    sub = ramazanDay(tomorrow) === 1 ? "Fin du 1er sahur" : "Fin du sahur";
+    sub = ramazanDay(tomorrow) === 1 ? t("Fin du 1er sahur") : t("Fin du sahur");
   }
   if (!mode) {
     const n = nextEzan(now);
     if (!n) { countdown.hidden = true; return; }
     target = n.t; label = `${NAMES[n.p]} · ${dayOf(n.iso).times[n.p]}`;
-    sub = n.file ? `♪ ${n.file}` : "Prochain ezan";
+    file = !!n.file; sub = file ? `♪ ${n.file}` : t("Prochain ezan");
   }
   const left = target - now;
   if (cdLabel.textContent !== label) cdLabel.textContent = label;
   const d = Math.floor(left / DAY);
-  cdClock.textContent = (d ? `${d} j ` : "") + hms(left % DAY);
-  if (cdSub.textContent !== sub) cdSub.textContent = sub;
+  cdClock.textContent = (d ? `${t("{n} j", { n: d })} ` : "") + hms(left % DAY);
+  if (cdSub.textContent !== sub) { cdSub.textContent = sub; cdSub.dir = file ? "ltr" : ""; }   // un nom de fichier se lit toujours de gauche à droite
   countdown.classList.toggle("ramazan", !!mode);
   const urgent = left <= 10 * 60, soon = left > 10 * 60 && left <= 45 * 60;
   cdClock.classList.toggle("urgent", urgent);                                // chiffres et contour changent de couleur
@@ -430,7 +439,7 @@ const qHint = document.getElementById("qibla-hint");
 const qFold = document.getElementById("qibla-fold");
 const qSummary = document.getElementById("qibla-summary");
 // Résumé visible même quand la carte est repliée : direction et prochaine heure de la Kıble.
-const setQSummary = (t) => { if (qSummary && qSummary.textContent !== t) qSummary.textContent = t; };
+const setQSummary = (text) => { if (qSummary && qSummary.textContent !== text) qSummary.textContent = text; };
 const GEO = DATA && DATA.geo;
 let compass = null, qDay = null, qInfo = null, heading = null;
 function buildCompass(bearing) {
@@ -442,9 +451,9 @@ function buildCompass(bearing) {
     const r2 = long ? 84 : mid ? 90 : 94;
     el("line", { x1: 110 + 100 * Math.sin(a), y1: 110 - 100 * Math.cos(a), x2: 110 + r2 * Math.sin(a), y2: 110 - r2 * Math.cos(a), class: long ? "q-tick long" : "q-tick" }, dial);
   }
-  for (const [txt, deg] of [["N", 0], ["E", 90], ["S", 180], ["O", 270]]) {
+  for (const [txt, deg] of [[tc("card", "N"), 0], [tc("card", "E"), 90], [tc("card", "S"), 180], [tc("card", "O"), 270]]) {
     const a = (deg * Math.PI) / 180;
-    el("text", { x: 110 + 72 * Math.sin(a), y: 110 - 72 * Math.cos(a) + 5, class: txt === "N" ? "q-card north" : "q-card", "text-anchor": "middle" }, dial).textContent = txt;
+    el("text", { x: 110 + 72 * Math.sin(a), y: 110 - 72 * Math.cos(a) + 5, class: deg === 0 ? "q-card north" : "q-card", "text-anchor": "middle" }, dial).textContent = txt;
   }
   const b = (bearing * Math.PI) / 180;
   el("line", { x1: 110, y1: 110, x2: 110 + 74 * Math.sin(b), y2: 110 - 74 * Math.cos(b), class: "q-needle" }, dial);
@@ -461,8 +470,8 @@ function buildCompass(bearing) {
 }
 function qiblaDayInfo(iso) {
   const startMs = realMs(wall(iso));
-  const t = qiblaTimes(startMs, GEO.lat, GEO.lon);
-  return { iso, startMs, ...t, next: t.face ? null : nextQibla(startMs, GEO.lat, GEO.lon),
+  const today = qiblaTimes(startMs, GEO.lat, GEO.lon);
+  return { iso, startMs, ...today, next: today.face ? null : nextQibla(startMs, GEO.lat, GEO.lon),
     tomorrow: qiblaTimes(startMs + DAY * 1000, GEO.lat, GEO.lon) };
 }
 function tickQibla() {
@@ -473,7 +482,8 @@ function tickQibla() {
     if (!compass) {
       compass = buildCompass(bearing);
       qCard.hidden = false;
-      qDir.innerHTML = `Direction : <strong>${Math.round(bearing)}°</strong> (${cardinal(bearing)}) · La Mecque à <strong>${Math.round(distanceKm(GEO.lat, GEO.lon)).toLocaleString("fr-FR")} km</strong>`;
+      qDir.innerHTML = t("Direction : <strong>{deg}°</strong> ({card}) · La Mecque à <strong>{km} km</strong>",
+        { deg: Math.round(bearing), card: t(cardinal(bearing)), km: Math.round(distanceKm(GEO.lat, GEO.lon)).toLocaleString(LOCALE) }).replace(" km<", "\u00a0km<");
       if (qPhone && "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches) qPhone.hidden = false;
     }
     if (qDay !== iso) { qDay = iso; qInfo = qiblaDayInfo(iso); }
@@ -486,31 +496,31 @@ function tickQibla() {
     qCard.classList.toggle("aligned", aligned);
     const tomorrow = qInfo.tomorrow;
     if (aligned) {
-      qText.innerHTML = `<strong>C'est maintenant !</strong> Tourne-toi face au soleil : tu es face à la Kıble.`;
+      qText.innerHTML = t("<strong>C'est maintenant !</strong> Tourne-toi face au soleil : tu es face à la Kıble.");
       qSub.textContent = "";
     } else if (qInfo.face && nowMs < qInfo.face) {
-      qText.innerHTML = `Aujourd'hui à <strong>${fmtTime(qInfo.face)}</strong>, tourne-toi face au soleil : tu seras face à la Kıble.`;
-      qSub.textContent = `Dans ${human((qInfo.face - nowMs) / 1000)}`;
+      qText.innerHTML = t("Aujourd'hui à <strong>{time}</strong>, tourne-toi face au soleil : tu seras face à la Kıble.", { time: fmtTime(qInfo.face) });
+      qSub.textContent = t("Dans {duration}", { duration: human((qInfo.face - nowMs) / 1000) });
     } else if (qInfo.face) {
-      qText.innerHTML = `C'était à <strong>${fmtTime(qInfo.face)}</strong> : face au soleil, on regardait la Kıble.`;
-      qSub.textContent = tomorrow.face ? `Demain à ${fmtTime(tomorrow.face)}` : "";
+      qText.innerHTML = t("C'était à <strong>{time}</strong> : face au soleil, on regardait la Kıble.", { time: fmtTime(qInfo.face) });
+      qSub.textContent = tomorrow.face ? t("Demain à {time}", { time: fmtTime(tomorrow.face) }) : "";
     } else {
       const n = qInfo.next;
-      qText.innerHTML = `Aujourd'hui, le soleil ne passe pas dans la direction de la Kıble : en cette saison, il reste trop au sud.`;
-      qSub.textContent = n ? `Prochaine fois : ${dateFr(addDays(iso, n.days))} à ${fmtTime(n.face)} (dans ${n.days} j)` : "";
+      qText.textContent = t("Aujourd'hui, le soleil ne passe pas dans la direction de la Kıble : en cette saison, il reste trop au sud.");
+      qSub.textContent = n ? t("Prochaine fois : {date} à {time} ({when})", { date: dateFr(addDays(iso, n.days)), time: fmtTime(n.face), when: inDays(n.days) }) : "";
     }
     if (qInfo.back && nowMs < qInfo.back && !aligned) {
-      qSub.textContent += `${qSub.textContent ? " · " : ""}Ce soir à ${fmtTime(qInfo.back)}, le soleil sera dans ton dos : tu seras aussi face à la Kıble.`;
+      qSub.textContent += (qSub.textContent ? " · " : "") + t("Ce soir à {time}, le soleil sera dans ton dos : tu seras aussi face à la Kıble.", { time: fmtTime(qInfo.back) });
     }
     if (sp.el <= 0 && !aligned) {
       const morning = sp.az < 180;   // avant midi solaire : le soleil n'est pas encore levé
-      qSub.textContent += `${qSub.textContent ? " · " : ""}${morning ? "Le soleil n'est pas encore levé." : "Le soleil est couché."}`;
+      qSub.textContent += (qSub.textContent ? " · " : "") + (morning ? t("Le soleil n'est pas encore levé.") : t("Le soleil est couché."));
     }
     let when = "";
-    if (aligned) when = "c'est maintenant !";
-    else if (qInfo.face && nowMs < qInfo.face) when = `aujourd'hui à ${fmtTime(qInfo.face)}`;
-    else if (qInfo.face) when = tomorrow.face ? `demain à ${fmtTime(tomorrow.face)}` : "";
-    else if (qInfo.next) when = `prochaine fois le ${dateFr(addDays(iso, qInfo.next.days), { day: "numeric", month: "long" })} à ${fmtTime(qInfo.next.face)}`;
+    if (aligned) when = t("c'est maintenant !");
+    else if (qInfo.face && nowMs < qInfo.face) when = t("aujourd'hui à {time}", { time: fmtTime(qInfo.face) });
+    else if (qInfo.face) when = tomorrow.face ? t("demain à {time}", { time: fmtTime(tomorrow.face) }) : "";
+    else if (qInfo.next) when = t("prochaine fois le {date} à {time}", { date: dateFr(addDays(iso, qInfo.next.days), { day: "numeric", month: "long" }), time: fmtTime(qInfo.next.face) });
     setQSummary(`${Math.round(bearing)}°${when ? ` · ${when}` : ""}`);
   } else {
     // Sans coordonnées : heure donnée par Diyanet, si elle existe.
@@ -521,10 +531,10 @@ function tickQibla() {
     if (qSvg) qSvg.parentElement.hidden = true;
     qDir.textContent = "";
     const delta = nowWall() - wall(iso, q);
-    qText.innerHTML = delta < 0 ? `Aujourd'hui à <strong>${q}</strong>, tourne-toi face au soleil : c'est la Kıble.`
-      : `C'était à <strong>${q}</strong> : face au soleil, on regardait la Kıble.`;
-    qSub.textContent = delta < 0 ? `Dans ${human(-delta)}` : "";
-    setQSummary(delta < 0 ? `aujourd'hui à ${q}` : `c'était à ${q}`);
+    qText.innerHTML = delta < 0 ? t("Aujourd'hui à <strong>{time}</strong>, tourne-toi face au soleil : tu seras face à la Kıble.", { time: q })
+      : t("C'était à <strong>{time}</strong> : face au soleil, on regardait la Kıble.", { time: q });
+    qSub.textContent = delta < 0 ? t("Dans {duration}", { duration: human(-delta) }) : "";
+    setQSummary(delta < 0 ? t("aujourd'hui à {time}", { time: q }) : t("c'était à {time}", { time: q }));
   }
 }
 // Boussole du téléphone : la rose tourne pour que la Kaaba indique la vraie direction.
@@ -541,23 +551,23 @@ qPhone?.addEventListener("click", async () => {
     window.removeEventListener("deviceorientation", onOrientation);
     heading = null; delete qPhone.dataset.on;
     if (compass) { compass.dial.style.transform = ""; compass.front.style.display = "none"; }
-    qPhone.textContent = "🧭 Utiliser la boussole du téléphone"; qHint.hidden = true;
+    qPhone.textContent = t("🧭 Utiliser la boussole du téléphone"); qHint.hidden = true;
     return;
   }
   try {
     if (typeof DeviceOrientationEvent.requestPermission === "function" && (await DeviceOrientationEvent.requestPermission()) !== "granted") {
-      throw new Error("permission refusée");
+      throw new Error(t("permission refusée"));
     }
     window.addEventListener("deviceorientationabsolute", onOrientation);
     window.addEventListener("deviceorientation", onOrientation);
     qPhone.dataset.on = "1";
     compass.front.style.display = "";
-    qPhone.textContent = "Arrêter la boussole";
+    qPhone.textContent = t("Arrêter la boussole");
     qHint.hidden = false;
-    qHint.textContent = "Tiens le téléphone à plat : le triangle en haut indique devant toi. Tourne-toi jusqu'à ce que la Kaaba soit en haut.";
+    qHint.textContent = t("Tiens le téléphone à plat : le triangle en haut indique devant toi. Tourne-toi jusqu'à ce que la Kaaba soit en haut.");
   } catch (err) {
     qHint.hidden = false;
-    qHint.textContent = `Boussole indisponible : ${err.message}.`;
+    qHint.textContent = t("Boussole indisponible : {err}.", { err: err.message });
   }
 });
 // Carte repliée : on arrête la boussole du téléphone (inutile de suivre les capteurs).
@@ -588,13 +598,13 @@ function renderCalendar() {
   if (!calGrid) return;
   const today = todayIso();
   const list = monthDays(calAnchor || today);
-  if (!list.length) { calGrid.textContent = "Calendrier hégirien indisponible dans ce navigateur."; return; }
+  if (!list.length) { calGrid.textContent = t("Calendrier hégirien indisponible dans ce navigateur."); return; }
   const [y, m] = list[0].h;
   calTitle.textContent = `${MONTHS[m - 1]} ${y}`;
   document.getElementById("hijri-today").hidden = list.some((d) => d.iso === today);
   const g0 = dateFr(list[0].iso, { day: "numeric", month: "long" }), g1 = dateFr(list[list.length - 1].iso, { day: "numeric", month: "long", year: "numeric" });
   calGreg.textContent = `${g0} – ${g1}${list.some((d) => !d.exact) ? " · ≈" : ""}`;
-  const head = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map((d, i) => `<div class="hc-head${i === 4 ? " fri" : ""}">${d}</div>`).join("");
+  const head = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."].map((d, i) => `<div class="hc-head${i === 4 ? " fri" : ""}">${t(d)}</div>`).join("");
   const lead = (weekday(list[0].iso) + 6) % 7;
   const cells = [];
   for (let i = 0; i < lead; i++) cells.push('<div class="hc-cell empty"></div>');
@@ -605,23 +615,23 @@ function renderCalendar() {
       types.includes("kandil") ? "kandil" : "", types.includes("bayram") ? "bayram" : "", types.includes("arife") ? "arife" : "",
       types.includes("ramazan") ? "ramazan" : "", d.iso < today ? "past" : ""].filter(Boolean).join(" ");
     const title = [capFirst(dateFr(d.iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" })),
-      ...ev.filter((e) => e.type !== "ramazan" || e.day === 1).map((e) => e.type === "kandil" ? `${e.name} (le soir)` : e.name)].join(" · ");
+      ...ev.filter((e) => e.type !== "ramazan" || e.day === 1).map((e) => e.type === "kandil" ? t("{name} (le soir)", { name: evName(e.name) }) : evName(e.name))].join(" · ");
     const mark = types.includes("kandil") ? "✦" : types.includes("bayram") ? "☪" : "";
     cells.push(`<div class="${cls}" role="gridcell" title="${title}">
-      <span class="hc-h">${d.h[2]}</span><span class="hc-g">${dateFr(d.iso, { day: "numeric", month: "short" })}</span>
+      <span class="hc-h">${d.h[2]}</span><span class="hc-g">${dateFr(d.iso, { day: "numeric", month: LOCALE.startsWith("ar") ? "numeric" : "short" })}</span>
       <span class="hc-moon">${moonSvg(moonPhase(realMs(wall(d.iso, "21:00"))), 12)}</span>${mark ? `<span class="hc-mark">${mark}</span>` : ""}</div>`);
   }
   calGrid.innerHTML = head + cells.join("");
   // Liste des jours saints de l'année.
   const up = upcomingCache || holyUpcoming(today);
   calList.innerHTML = up.slice(0, 14).map((u) => `<li class="${u.type}">
-      <span class="hl-name">${u.name}</span>
-      <span class="hl-date">${capFirst(dateFr(u.iso, { weekday: "short", day: "numeric", month: "long", year: "numeric" }))}${u.evening ? " (le soir)" : ""}${u.exact ? "" : " ≈"}</span>
-      <span class="hl-in">${u.i === 0 ? "aujourd'hui" : u.i === 1 ? "demain" : `dans ${u.i} j`}</span></li>`).join("");
+      <span class="hl-name">${evName(u.name)}</span>
+      <span class="hl-date">${capFirst(dateFr(u.iso, { weekday: "short", day: "numeric", month: "long", year: "numeric" }))}${u.evening ? ` ${t("(le soir)")}` : ""}${u.exact ? "" : " ≈"}</span>
+      <span class="hl-in">${inDays(u.i)}</span></li>`).join("");
   const next = up.find((u) => u.i > 0);
   const th = hijriOf(today);
   calSummary.textContent = [th ? `${MONTHS[th.h[1] - 1]} ${th.h[0]}` : "",
-    next ? `prochain : ${next.name} ${next.i === 1 ? "demain" : `dans\u00a0${next.i}\u00a0j`}` : ""].filter(Boolean).join(" · ");
+    next ? t("prochain : {name} {when}", { name: evName(next.name), when: inDays(next.i) }) : ""].filter(Boolean).join(" · ");
 }
 if (cal) {
   // Toujours replié à l'arrivée sur la page (les pastilles de l'en-tête l'ouvrent) : on oublie l'ancien état mémorisé.
@@ -639,11 +649,10 @@ if (cal) {
 // ------------------------------------------------------------------ état de la Raspi, en direct
 const live = document.getElementById("etat-live");
 const liveNote = document.getElementById("etat-refresh");
-const relFmt = new Intl.RelativeTimeFormat("fr", { numeric: "auto" });
 function tickSince() {
   document.querySelectorAll("[data-since]").forEach((n) => {
     const s = Math.round((Date.now() - new Date(n.dataset.since).getTime()) / 1000);
-    n.textContent = s < 60 ? `il y a ${Math.max(0, s)} s` : s < 3600 ? relFmt.format(-Math.floor(s / 60), "minute")
+    n.textContent = s < 60 ? t("il y a {n} s", { n: Math.max(0, s) }) : s < 3600 ? relFmt.format(-Math.floor(s / 60), "minute")
       : s < DAY ? relFmt.format(-Math.floor(s / 3600), "hour") : relFmt.format(-Math.floor(s / DAY), "day");
   });
 }

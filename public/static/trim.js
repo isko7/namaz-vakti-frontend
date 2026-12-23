@@ -104,7 +104,7 @@ export function envelope(audio, seconds, columns) {
 /** Charge et analyse un MP3 : { buffer, audio, silence, cut }. */
 export async function analyse(url) {
   const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`téléchargement impossible (HTTP ${res.status})`);
+  if (!res.ok) throw new Error(t("téléchargement impossible (HTTP {status})", { status: res.status }));
   const buffer = await res.arrayBuffer();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
   try {
@@ -119,7 +119,7 @@ export async function analyse(url) {
 /** Nouveau MP3 commençant à `cut` secondes, coupé sur une frontière de trame, sans réencodage. */
 export function cutMp3(buffer, cut) {
   const { bytes, frames, info, tailStart } = parseFrames(buffer);
-  if (!frames.length) throw new Error("fichier MP3 non reconnu");
+  if (!frames.length) throw new Error(t("fichier MP3 non reconnu"));
   let k = 0;
   while (k + 1 < frames.length && frames[k + 1].time <= cut) k++;
   const kept = frames.slice(k);

@@ -1,57 +1,57 @@
 {% extends "base.html" %}
-{% block title %}Agent Raspi{% endblock %}
+{% block title %}{{ t("Agent Raspi") }}{% endblock %}
 {% block content %}
-<h1>Mise à jour de l'agent Raspi</h1>
+<h1>{{ t("Mise à jour de l'agent Raspi") }}</h1>
 <section class="card">
-  <h2>Version proposée aux Raspis</h2>
+  <h2>{{ t("Version proposée aux Raspis") }}</h2>
   {% if release %}
-    <p><strong>{{ release.version }}</strong> — publiée le {{ release.created_at | local }} — <code>{{ release.sha256[:16] }}…</code></p>
+    <p><strong>{{ release.version }}</strong> — {{ t("publiée le {when}", when=release.created_at | local) }} — <code>{{ release.sha256[:16] }}…</code></p>
     <form method="post" action="{{ url_for('web.agent_clear') }}" class="inline">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Ne plus proposer de mise à jour</button></form>
-  {% else %}<p class="muted">Aucune. Les Raspis gardent leur version actuelle.</p>{% endif %}
-  <p class="muted">Une Raspi dont la version diffère télécharge le script, vérifie son checksum et sa syntaxe, garde l'ancien en sauvegarde, puis redémarre le service.</p>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">{{ t("Ne plus proposer de mise à jour") }}</button></form>
+  {% else %}<p class="muted">{{ t("Aucune. Les Raspis gardent leur version actuelle.") }}</p>{% endif %}
+  <p class="muted">{{ t("Une Raspi dont la version diffère télécharge le script, vérifie son checksum et sa syntaxe, garde l'ancien en sauvegarde, puis redémarre le service.") }}</p>
 </section>
 <section class="card">
-  <h2>Depuis GitHub ({{ repo }}, branche {{ branch }})</h2>
+  <h2>{{ t("Depuis GitHub ({repo}, branche {branch})", repo=repo, branch=branch) }}</h2>
   {% if latest %}
-    <p>Dernier commit : <code>{{ latest.commit[:7] }}</code> — {{ latest.commit_message }}
+    <p>{{ t("Dernier commit :") }} <code>{{ latest.commit[:7] }}</code> — {{ latest.commit_message }}
       <span class="muted">({{ latest.commit_date | local }})</span><br>
-      Version dans le script : <strong>{{ latest.version }}</strong>
-      {% if release and release.sha256 == latest.sha256 %}<span class="badge ok">déjà publiée</span>
-      {% elif release and release.version == latest.version %}<span class="badge warn">même numéro de version, contenu différent</span>{% endif %}</p>
-    <form method="post" action="{{ url_for('web.agent_publish_github') }}" onsubmit="return confirm('Publier l\'agent {{ latest.version }} sur toutes les Raspis ?')">
+      {{ t("Version dans le script :") }} <strong>{{ latest.version }}</strong>
+      {% if release and release.sha256 == latest.sha256 %}<span class="badge ok">{{ t("déjà publiée") }}</span>
+      {% elif release and release.version == latest.version %}<span class="badge warn">{{ t("même numéro de version, contenu différent") }}</span>{% endif %}</p>
+    <form method="post" action="{{ url_for('web.agent_publish_github') }}" onsubmit='return confirm({{ t("Publier l'agent {version} sur toutes les Raspis ?", version=latest.version) | tojson }})'>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="commit" value="{{ latest.commit }}">
-      <button>Publier cette version sur les Raspis</button>
+      <button>{{ t("Publier cette version sur les Raspis") }}</button>
     </form>
     {% if release and release.version == latest.version and release.sha256 != latest.sha256 %}
-    <p class="muted">Les Raspis déjà en {{ latest.version }} ne se mettront pas à jour : augmente <code>AGENT_VERSION</code> dans le script avant de publier.</p>{% endif %}
+    <p class="muted">{{ th("Les Raspis déjà en {version} ne se mettront pas à jour : augmente <code>AGENT_VERSION</code> dans le script avant de publier.", version=latest.version) }}</p>{% endif %}
   {% else %}<p class="flash error">{{ latest_error }}</p>{% endif %}
-  <p class="muted">Les Raspis téléchargent le script directement depuis GitHub, à ce commit précis : un push ultérieur sur {{ branch }} ne change rien tant que tu n'as pas republié.</p>
+  <p class="muted">{{ t("Les Raspis téléchargent le script directement depuis GitHub, à ce commit précis : un push ultérieur sur {branch} ne change rien tant que tu n'as pas republié.", branch=branch) }}</p>
 </section>
 <section class="card">
-  <h2>Publier un fichier</h2>
+  <h2>{{ t("Publier un fichier") }}</h2>
   {% if backend == 'vercel' %}
   <form id="agent-upload" class="row">
-    <label>Version <input name="version" required pattern="[0-9A-Za-z._-]{1,30}" placeholder="2.0.1"></label>
+    <label>{{ t("Version") }} <input name="version" required pattern="[0-9A-Za-z._-]{1,30}" placeholder="2.0.1"></label>
     <input type="file" name="file" accept=".py" required>
-    <button>Publier</button>
+    <button>{{ t("Publier") }}</button>
   </form>
   <div id="upload-progress"></div>
   {% elif backend == 'unconfigured' %}
-  <p class="flash error">Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.</p>
+  <p class="flash error">{{ th("Stockage Blob non configuré : sur Vercel, ouvre <strong>Storage → Create Database → Blob</strong>, connecte-le à ce projet (cela crée <code>BLOB_READ_WRITE_TOKEN</code>), puis redéploie.") }}</p>
   {% else %}
   <form method="post" action="{{ url_for('web.agent_upload_local') }}" enctype="multipart/form-data" class="row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Version <input name="version" required pattern="[0-9A-Za-z._-]{1,30}"></label>
+    <label>{{ t("Version") }} <input name="version" required pattern="[0-9A-Za-z._-]{1,30}"></label>
     <input type="file" name="file" accept=".py" required>
-    <button>Publier</button>
+    <button>{{ t("Publier") }}</button>
   </form>
   {% endif %}
-  <p class="muted">La version doit correspondre à la constante <code>AGENT_VERSION</code> du script, sinon les Raspis le retéléchargeront en boucle.</p>
+  <p class="muted">{{ th("La version doit correspondre à la constante <code>AGENT_VERSION</code> du script, sinon les Raspis le retéléchargeront en boucle.") }}</p>
 </section>
 <section class="card">
-  <h2>Versions en service</h2>
+  <h2>{{ t("Versions en service") }}</h2>
   <table class="compact"><tbody>
   {% for d in devices %}<tr><td>{{ d.name }}</td><td>{{ (d.last_report or {}).get('agent_version') or '—' }}</td></tr>{% endfor %}
   </tbody></table>
@@ -72,7 +72,7 @@
         extra: { version }, onStatus: (m) => { out.textContent = m; },
       });
       location.reload();
-    } catch (err) { out.textContent = `Échec — ${err.message}`; out.className = "flash error"; }
+    } catch (err) { out.textContent = t("Échec — {err}", { err: err.message }); out.className = "flash error"; }
   });
 </script>
 {% endif %}{% endblock %}

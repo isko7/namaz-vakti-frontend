@@ -13,26 +13,26 @@
       <div class="hero-titlebar">
         <h1 class="hero-title">{{ device.name }}{% if city %}<span class="hero-city">{{ city | cityname }}</span>{% endif %}</h1>
         <div class="hero-badges">
-          {% if device.revoked %}<span class="pill bad">jeton révoqué</span>{% endif %}
-          {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>jamais connectée</span>
-          {% elif st.online %}<span class="pill"><span class="dot ok live"></span>en ligne</span>
-          {% else %}<span class="pill"><span class="dot bad"></span>hors ligne</span>{% endif %}
-          {% if not st.never_seen and not st.synced %}<span class="pill">synchro en attente</span>{% endif %}
+          {% if device.revoked %}<span class="pill bad">{{ t("jeton révoqué") }}</span>{% endif %}
+          {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>{{ t("jamais connectée") }}</span>
+          {% elif st.online %}<span class="pill"><span class="dot ok live"></span>{{ t("en ligne") }}</span>
+          {% else %}<span class="pill"><span class="dot bad"></span>{{ t("hors ligne") }}</span>{% endif %}
+          {% if not st.never_seen and not st.synced %}<span class="pill">{{ t("synchro en attente") }}</span>{% endif %}
         </div>
       </div>
       <div class="hero-date"><span id="hero-date">&nbsp;</span><span class="hero-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></span></div>
       <div class="hero-chips" id="hero-chips"></div>
       <div class="hero-tiles">
         <div class="tile tile-clock">
-          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Heure actuelle</div>
-          <div class="tile-time" id="nc-time" role="timer" aria-label="Heure actuelle">--:--:--</div>
+          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> {{ t("Heure actuelle") }}</div>
+          <div class="tile-time" id="nc-time" role="timer" aria-label="{{ t("Heure actuelle") }}">--:--:--</div>
           <div class="tile-sub" id="hero-now">&nbsp;</div>
         </div>
         {% if today %}
         <div class="tile tile-count" id="countdown">
           <svg class="tile-ring" aria-hidden="true"><path class="ring-bar"/></svg>
-          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg> <span id="cd-label">Prochain ezan</span></div>
-          <div class="tile-time" id="cd-clock" role="timer" aria-label="Temps restant">--:--:--</div>
+          <div class="tile-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/></svg> <span id="cd-label">{{ t("Prochain ezan") }}</span></div>
+          <div class="tile-time" id="cd-clock" role="timer" aria-label="{{ t("Temps restant") }}">--:--:--</div>
           <div class="tile-sub" id="cd-sub">&nbsp;</div>
         </div>
         {% endif %}
@@ -47,39 +47,39 @@
 
 {% if city %}
 <section class="card" id="horaires">
-  <h2>Horaires <span class="muted">· 7 prochains jours</span></h2>
+  <h2>{{ t("Horaires") }} <span class="muted">· {{ t("7 prochains jours") }}</span></h2>
   {{ week_table(week, schedule, now_local, present, plan, specials_on) }}
   <p class="muted legend">
-    <span class="legend-item"><span class="legend-swatch rotation">Nom</span> prévu par la rotation</span>
-    <span class="legend-item"><span class="legend-swatch chosen">♪ Nom</span> choisi pour ce créneau</span>
-    <span class="legend-item">⏳ pas encore sur la Raspi</span>
+    <span class="legend-item"><span class="legend-swatch rotation">{{ t("Nom") }}</span> {{ t("prévu par la rotation") }}</span>
+    <span class="legend-item"><span class="legend-swatch chosen">♪ {{ t("Nom") }}</span> {{ t("choisi pour ce créneau") }}</span>
+    <span class="legend-item">⏳ {{ t("pas encore sur la Raspi") }}</span>
   </p>
-  <p class="muted">Clique sur un horaire pour choisir l'ezan joué à ce moment-là.
-    {% if not rotation_known %}La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).{% endif %}</p>
+  <p class="muted">{{ t("Clique sur un horaire pour choisir l'ezan joué à ce moment-là.") }}
+    {% if not rotation_known %}{{ t("La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).") }}{% endif %}</p>
 </section>
 
 <dialog id="slot-dialog" class="slot-dialog" aria-labelledby="slot-title">
   <form method="post" action="{{ url_for('web.device_schedule', device_id=device.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="date"><input type="hidden" name="prayer">
-    <h2 id="slot-title">Choisir l'ezan</h2>
+    <h2 id="slot-title">{{ t("Choisir l'ezan") }}</h2>
     <p class="muted" id="slot-sub"></p>
-    <p class="muted" id="slot-empty" hidden>Aucun MP3 dans cette catégorie : ajoute-en depuis la bibliothèque MP3.</p>
-    <label>Ezan joué
+    <p class="muted" id="slot-empty" hidden>{{ t("Aucun MP3 dans cette catégorie : ajoute-en depuis la bibliothèque MP3.") }}</p>
+    <label>{{ t("Ezan joué") }}
       <span class="slot-pick">
         <select name="audio_id" required></select>
         <select id="slot-all" hidden disabled>
           {% for g in ezan_list if g.cat in ('sabah', 'aksam', 'ezan') %}
-            {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name }}{{ '' if r.enabled else ' — inactif sur cette Raspi' }}</option>{% endfor %}
+            {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name | isolate if r.enabled else t("{name} — inactif sur cette Raspi", name=r.file.name) }}</option>{% endfor %}
           {% endfor %}
         </select>
-        <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="Écouter le MP3 choisi" title="Écouter ici"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="{{ t("Écouter le MP3 choisi") }}" title="{{ t("Écouter ici") }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
       </span>
     </label>
     <div class="dialog-actions">
-      <button type="submit">Appliquer</button>
-      <button type="submit" class="secondary" id="slot-clear" formnovalidate>Retirer le choix</button>
-      <button type="button" class="link" id="slot-cancel">Annuler</button>
+      <button type="submit">{{ t("Appliquer") }}</button>
+      <button type="submit" class="secondary" id="slot-clear" formnovalidate>{{ t("Retirer le choix") }}</button>
+      <button type="button" class="link" id="slot-cancel">{{ t("Annuler") }}</button>
     </div>
   </form>
 </dialog>
@@ -88,16 +88,16 @@
 {# ------------------------------------------------------------------ Kıble #}
 <section class="card qibla-card" id="qibla" hidden>
   <details id="qibla-fold" class="fold">
-    <summary><h2 class="inline-h">Kıble</h2><span class="muted fold-sub" id="qibla-summary"></span></summary>
+    <summary><h2 class="inline-h">{{ t("Kıble") }}</h2><span class="muted fold-sub" id="qibla-summary"></span></summary>
     <div class="qibla-layout">
       <div class="qibla-dial">
-        <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="Boussole de la Kıble"></svg>
+        <svg id="qibla-compass" class="qibla-compass" viewBox="0 0 220 220" role="img" aria-label="{{ t("Boussole de la Kıble") }}"></svg>
       </div>
       <div class="qibla-info">
         <p class="qibla-dir" id="qibla-dir"></p>
         <p class="qibla-text" id="qibla-text"></p>
         <p class="muted" id="qibla-sub"></p>
-        <button type="button" class="secondary qibla-phone" id="qibla-phone" hidden>🧭 Utiliser la boussole du téléphone</button>
+        <button type="button" class="secondary qibla-phone" id="qibla-phone" hidden>{{ t("🧭 Utiliser la boussole du téléphone") }}</button>
         <p class="muted qibla-hint" id="qibla-hint" hidden></p>
       </div>
     </div>
@@ -107,21 +107,21 @@
 {# ------------------------------------------------------------------ Calendrier hégirien #}
 <section class="card hijri-card">
   <details id="hijri-cal" class="fold">
-    <summary><h2 class="inline-h">Calendrier hégirien</h2><span class="muted fold-sub" id="hijri-summary"></span></summary>
+    <summary><h2 class="inline-h">{{ t("Calendrier hégirien") }}</h2><span class="muted fold-sub" id="hijri-summary"></span></summary>
     <div class="hijri-layout">
       <div class="hijri-month">
         <div class="hijri-nav">
-          <button type="button" class="icon-btn" id="hijri-prev" aria-label="Mois précédent">‹</button>
+          <button type="button" class="icon-btn" id="hijri-prev" aria-label="{{ t("Mois précédent") }}">‹</button>
           <div class="hijri-heading"><strong id="hijri-title"></strong><span class="muted" id="hijri-greg"></span>
-            <button type="button" class="link" id="hijri-today" hidden>Revenir au mois en cours</button></div>
-          <button type="button" class="icon-btn" id="hijri-next" aria-label="Mois suivant">›</button>
+            <button type="button" class="link" id="hijri-today" hidden>{{ t("Revenir au mois en cours") }}</button></div>
+          <button type="button" class="icon-btn" id="hijri-next" aria-label="{{ t("Mois suivant") }}">›</button>
         </div>
         <div class="hijri-grid" id="hijri-grid" role="grid"></div>
       </div>
       <div class="hijri-holy">
-        <h3>Jours saints à venir</h3>
+        <h3>{{ t("Jours saints à venir") }}</h3>
         <ol class="holy-list" id="hijri-list"></ol>
-        <p class="muted">Dans la semaine affichée, les dates viennent de Diyanet. Au-delà, elles sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet (≈, à un jour près).</p>
+        <p class="muted">{{ t("Dans la semaine affichée, les dates viennent de Diyanet. Au-delà, elles sont estimées avec le calendrier hégirien du navigateur, recalé sur Diyanet (≈, à un jour près).") }}</p>
       </div>
     </div>
   </details>
@@ -136,14 +136,14 @@
 {% set missing = total_active | reject('in', present) | list %}
 <section class="card" id="ezan">
   <details class="fold">
-    <summary><h2 class="inline-h">Liste des Ezan</h2>
-      <span class="muted fold-sub">{{ total_active | length }} actif{{ 's' if total_active | length != 1 }} sur {{ files | length }}
-      {%- if missing %} <span class="badge warn">{{ missing | length }} en attente sur la Raspi</span>{% elif total_active %} <span class="badge ok">tout est sur la Raspi</span>{% endif %}</span></summary>
+    <summary><h2 class="inline-h">{{ t("Liste des Ezan") }}</h2>
+      <span class="muted fold-sub">{% if total_active | length == 1 %}{{ t("1 actif sur {total}", total=files | length) }}{% else %}{{ t("{n} actifs sur {total}", n=total_active | length, total=files | length) }}{% endif %}
+      {%- if missing %} <span class="badge warn">{{ t("{n} en attente sur la Raspi", n=missing | length) }}</span>{% elif total_active %} <span class="badge ok">{{ t("tout est sur la Raspi") }}</span>{% endif %}</span></summary>
 
     <p class="muted legend">
-      <span class="legend-item"><span class="mini-icon">▶</span> écouter ici</span>
-      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> jouer sur la Raspi maintenant</span>
-      <span class="legend-item"><span class="switch-mini"></span> actif / inactif sur cette Raspi</span>
+      <span class="legend-item"><span class="mini-icon">▶</span> {{ t("écouter ici") }}</span>
+      <span class="legend-item"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg> {{ t("jouer sur la Raspi maintenant") }}</span>
+      <span class="legend-item"><span class="switch-mini"></span> {{ t("actif / inactif sur cette Raspi") }}</span>
     </p>
 
     <div class="cat-list">
@@ -151,21 +151,24 @@
       {% set cat_missing = g.active | reject('in', present) | list %}
       <details class="cat" id="cat-{{ g.cat }}">
         <summary>
-          <strong>{{ g.label }}</strong> <span class="muted">· {{ g.cat | catname }}</span>
-          <span class="cat-count" title="actifs / total">{{ g.active | length }}/{{ g.rows | length }}</span>
-          {% if cat_missing %}<span class="badge warn">{{ cat_missing | length }} en attente</span>
-          {% elif g.active %}<span class="badge ok">ok</span>{% else %}<span class="badge">aucun actif</span>{% endif %}
-          {% if g.cat in ('alert10', 'alert45', 'sala') %}
+          <strong>{{ t(g.label) }}</strong> <span class="muted">· {{ g.cat | catname }}</span>
+          <span class="cat-count" title="{{ t("actifs / total") }}">{{ g.active | length }}/{{ g.rows | length }}</span>
+          {% if cat_missing %}<span class="badge warn">{{ t("{n} en attente", n=cat_missing | length) }}</span>
+          {% elif g.active %}<span class="badge ok">{{ t("ok") }}</span>{% else %}<span class="badge">{{ t("aucun actif") }}</span>{% endif %}
+          {% if g.cat in ('dua', 'alert10', 'alert45', 'sala') %}
           {% set on = specials_on[g.cat] if g.cat in specials_on else device.settings.get(g.cat, True) %}
-          {% set what = {'alert10': "l'alerte 10 min avant l'ezan", 'alert45': "l'alerte 45 min avant l'ezan",
-                         'sala': "le salâ (avant le Yatsı, les soirs de Kandil)"}[g.cat] %}
-          {% set state = {'alert10': ('alerte active', 'alerte coupée'), 'alert45': ('alerte active', 'alerte coupée'),
-                          'sala': ('joué les soirs de Kandil', 'désactivé')}[g.cat] %}
+          {% set what = {'dua': t("Ezan duası, lue juste après chaque ezan"),
+                         'alert10': t("Alerte 10 min avant chaque ezan et avant le lever du soleil"),
+                         'alert45': t("Alerte 45 min avant chaque ezan et avant le lever du soleil"),
+                         'sala': t("Salâ avant le Yatsı, les soirs de Kandil")}[g.cat] %}
+          {% set state = {'dua': (t("lue après chaque ezan"), t("désactivée")),
+                          'alert10': (t("alerte active"), t("alerte coupée")), 'alert45': (t("alerte active"), t("alerte coupée")),
+                          'sala': (t("joué les soirs de Kandil"), t("désactivé"))}[g.cat] %}
           <form method="post" action="{{ url_for('web.device_alert_toggle', device_id=device.id, kind=g.cat) }}" class="alert-switch">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="enabled" value="{{ '0' if on else '1' }}">
-            <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" title="{{ 'Couper' if on else 'Activer' }} {{ what }}"
-                    aria-label="{{ what | capitalize }}"><span></span></button>
+            <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" title="{{ t("{what} : cliquer pour couper", what=what) if on else t("{what} : cliquer pour activer", what=what) }}"
+                    aria-label="{{ what }}"><span></span></button>
             <span class="alert-state {{ 'on' if on else 'off' }}">{{ state[0] if on else state[1] }}</span>
           </form>
           {% endif %}
@@ -174,149 +177,149 @@
         <ul class="ezan-rows">
         {% for r in g.rows %}{% set f = r.file %}
           <li class="ezan-row{{ '' if r.enabled else ' off' }}">
-            <button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="Écouter {{ f.name }} ici" title="Écouter ici (navigateur)"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button type="button" class="play-btn" data-src="{{ f.url }}" data-title="{{ f.name }}" aria-label="{{ t("Écouter {name} ici", name=f.name) }}" title="{{ t("Écouter ici (navigateur)") }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
             <div class="ezan-name">
-              <span class="fname">{% if r.rank and g.rotation %}<span class="rank">{{ r.rank }}</span>{% endif %}{{ f.name }}</span>
+              <span class="fname">{% if r.rank and g.rotation %}<span class="rank">{{ r.rank }}</span>{% endif %}<bdi dir="ltr">{{ f.name }}</bdi></span>
               <span class="ezan-meta">
                 <span class="muted">{{ f.size | filesize }}</span>
-                {% if not r.enabled %}<span class="badge">désactivé</span>
-                {% elif f.id in present %}<span class="badge ok">sur la Raspi</span>
-                {% else %}<span class="badge warn">en attente</span>{% endif %}
+                {% if not r.enabled %}<span class="badge">{{ t("désactivé") }}</span>
+                {% elif f.id in present %}<span class="badge ok">{{ t("sur la Raspi") }}</span>
+                {% else %}<span class="badge warn">{{ t("en attente") }}</span>{% endif %}
               </span>
             </div>
             <div class="ezan-actions">
               <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="audio_id" value="{{ f.id }}"><input type="hidden" name="anchor" value="cat-{{ g.cat }}">
-                <button class="icon-btn" name="type" value="play_now" title="Jouer sur la Raspi maintenant" aria-label="Jouer {{ f.name }} sur la Raspi maintenant">
+                <button class="icon-btn" name="type" value="play_now" title="{{ t("Jouer sur la Raspi maintenant") }}" aria-label="{{ t("Jouer {name} sur la Raspi maintenant", name=f.name) }}">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
               </form>
               <form method="post" action="{{ url_for('web.device_file_toggle', device_id=device.id, audio_id=f.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="enabled" value="{{ '0' if r.enabled else '1' }}">
                 <button class="switch" role="switch" aria-checked="{{ 'true' if r.enabled else 'false' }}"
-                        title="{{ 'Désactiver' if r.enabled else 'Activer' }} sur cette Raspi" aria-label="{{ f.name }} actif sur cette Raspi"><span></span></button>
+                        title="{{ t("Désactiver sur cette Raspi") if r.enabled else t("Activer sur cette Raspi") }}" aria-label="{{ t("{name} actif sur cette Raspi", name=f.name) }}"><span></span></button>
               </form>
             </div>
           </li>
         {% endfor %}
         </ul>
-        <p class="muted">{% if g.rotation %}Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.{% else %}Un fichier actif est tiré au hasard.{% endif %}
-          {% if not g.active %} Aucun actif : la Raspi garde ce qu'elle a déjà dans ce dossier.{% endif %}</p>
-        {% else %}<p class="muted">Aucun MP3 dans cette catégorie{% if is_admin() %} : ajoute-en depuis la page <a href="{{ url_for('web.audio') }}">MP3</a>{% endif %}.</p>{% endif %}
+        <p class="muted">{% if g.rotation %}{{ t("Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.") }}{% else %}{{ t("Un fichier actif est tiré au hasard.") }}{% endif %}
+          {% if not g.active %}{% if g.cat == 'dua' %}{{ t("Aucun actif : rien n'est lu après l'ezan.") }}{% else %}{{ t("Aucun actif : la Raspi garde ce qu'elle a déjà dans ce dossier.") }}{% endif %}{% endif %}</p>
+        {% else %}<p class="muted">{% if is_admin() %}{% set link %}<a href="{{ url_for('web.audio', _anchor='mp3-' ~ g.cat) }}">{{ t("MP3") }}</a>{% endset %}{{ th("Aucun MP3 dans cette catégorie : ajoute-en depuis la page {link}.", link=link) }}{% else %}{{ t("Aucun MP3 dans cette catégorie.") }}{% endif %}</p>{% endif %}
       </details>
     {% endfor %}
     </div>
-    <p class="muted">Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.</p>
+    <p class="muted">{{ t("Un MP3 ajouté plus tard à la bibliothèque est actif par défaut.") }}</p>
   </details>
 </section>
 
 {# ------------------------------------------------------------------ État #}
 <section class="card" id="etat">
-  <div class="head"><h2>État de la Raspi</h2><span class="muted live-note" id="etat-refresh" title="Mis à jour automatiquement toutes les 20 s">● en direct</span></div>
+  <div class="head"><h2>{{ t("État de la Raspi") }}</h2><span class="muted live-note" id="etat-refresh" title="{{ t("Mis à jour automatiquement toutes les 20 s") }}">● {{ t("en direct") }}</span></div>
   <div id="etat-live" data-url="{{ url_for('web.device_status_fragment', device_id=device.id) }}">
     {% include "_device_status.html" %}
   </div>
   <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row restart-row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anchor" value="etat">
-    <button name="type" value="restart" class="secondary" onclick="return confirm('Redémarrer le script sur {{ device.name }} ?')">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg> Redémarrer le script</button>
-    <button name="type" value="reboot" class="danger" onclick="return confirm('Redémarrer la Raspi {{ device.name }} ?')">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg> Redémarrer la Raspi</button>
+    <button name="type" value="restart" class="secondary" onclick='return confirm({{ t("Redémarrer le script sur {name} ?", name=device.name) | tojson }})'>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg> {{ t("Redémarrer le script") }}</button>
+    <button name="type" value="reboot" class="danger" onclick='return confirm({{ t("Redémarrer la Raspi {name} ?", name=device.name) | tojson }})'>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg> {{ t("Redémarrer la Raspi") }}</button>
   </form>
 </section>
 
 {# ------------------------------------------------------------------ Administration (admin) #}
 {% if is_admin() %}
 <section class="card admin-panel" id="admin">
-  <div class="admin-title"><h2>Administration</h2><span class="muted">visible uniquement par les admins</span></div>
-  <div class="tabs" role="tablist" aria-label="Administration de l'appareil">
-    <button type="button" role="tab" aria-controls="admin-params">Paramètres</button>
-    <button type="button" role="tab" aria-controls="admin-acces">Accès <span class="tab-count">{{ assigned | length }}</span></button>
-    <button type="button" role="tab" aria-controls="admin-logs">Logs</button>
-    <button type="button" role="tab" aria-controls="admin-commandes">Commandes{% if pending_count %} <span class="tab-count warn">{{ pending_count }}</span>{% endif %}</button>
-    <button type="button" role="tab" aria-controls="admin-jeton">Jeton &amp; suppression</button>
+  <div class="admin-title"><h2>{{ t("Administration") }}</h2><span class="muted">{{ t("visible uniquement par les admins") }}</span></div>
+  <div class="tabs" role="tablist" aria-label="{{ t("Administration de l'appareil") }}">
+    <button type="button" role="tab" aria-controls="admin-params">{{ t("Paramètres") }}</button>
+    <button type="button" role="tab" aria-controls="admin-acces">{{ t("Accès") }} <span class="tab-count">{{ assigned | length }}</span></button>
+    <button type="button" role="tab" aria-controls="admin-logs">{{ t("Logs") }}</button>
+    <button type="button" role="tab" aria-controls="admin-commandes">{{ t("Commandes") }}{% if pending_count %} <span class="tab-count warn">{{ pending_count }}</span>{% endif %}</button>
+    <button type="button" role="tab" aria-controls="admin-jeton">{{ th("Jeton &amp; suppression") }}</button>
   </div>
 
   <div class="tab-panel" role="tabpanel" id="admin-params">
-    <p class="muted">Nom de l'appareil et ville utilisée pour les horaires.</p>
+    <p class="muted">{{ t("Nom de l'appareil et ville utilisée pour les horaires.") }}</p>
   <form method="post" action="{{ url_for('web.device_settings', device_id=device.id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="row">
-      <label>Nom <input name="name" value="{{ device.name }}" required></label>
-      <label>Ville
-        <select name="city_id"><option value="">— aucune —</option>
+      <label>{{ t("Nom") }} <input name="name" value="{{ device.name }}" required></label>
+      <label>{{ t("Ville") }}
+        <select name="city_id"><option value="">{{ t("— aucune —") }}</option>
           {% for c in cities %}<option value="{{ c.id }}" {% if c.id == device.city_id %}selected{% endif %}>{{ c | cityname }}</option>{% endfor %}
         </select>
       </label>
-      <button>Enregistrer</button>
+      <button>{{ t("Enregistrer") }}</button>
     </div>
   </form>
   </div>
 
   <div class="tab-panel" role="tabpanel" id="admin-acces" hidden>
-    <p class="muted">Utilisateurs simples qui peuvent voir et piloter cette Raspi. Les admins ont accès à tout.</p>
+    <p class="muted">{{ t("Utilisateurs simples qui peuvent voir et piloter cette Raspi. Les admins ont accès à tout.") }}</p>
     <form method="post" action="{{ url_for('web.device_users', device_id=device.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% for u in users if u.role == 'user' %}
         <label class="check"><input type="checkbox" name="user_ids" value="{{ u.id }}" {% if u.id in assigned %}checked{% endif %}> {{ u.username }}</label>
-      {% else %}<p class="muted">Aucun utilisateur simple. Les admins ont accès à tout.</p>{% endfor %}
-      <button>Enregistrer</button>
+      {% else %}<p class="muted">{{ t("Aucun utilisateur simple. Les admins ont accès à tout.") }}</p>{% endfor %}
+      <button>{{ t("Enregistrer") }}</button>
     </form>
   </div>
 
   <div class="tab-panel" role="tabpanel" id="admin-logs" data-url="{{ url_for('web.device_logs', device_id=device.id) }}" hidden>
   <div class="head">
-    <p class="muted">Dernières lignes envoyées par la Raspi.</p>
+    <p class="muted">{{ t("Dernières lignes envoyées par la Raspi.") }}</p>
     <div class="row">
-      <label class="check">Lignes
+      <label class="check">{{ t("Lignes") }}
         <select id="log-n"><option>50</option><option selected>200</option><option>500</option><option>1000</option></select></label>
-      <label class="check"><input type="checkbox" id="log-auto"> Auto (15 s)</label>
-      <button type="button" id="log-refresh" class="secondary">↻ Rafraîchir</button>
+      <label class="check"><input type="checkbox" id="log-auto"> {{ t("Auto (15 s)") }}</label>
+      <button type="button" id="log-refresh" class="secondary">↻ {{ t("Rafraîchir") }}</button>
     </div>
   </div>
-  <pre class="log" id="log-box">{{ (device.log_lines or [])[-200:] | join('\n') or 'Aucune ligne reçue pour l\'instant.' }}</pre>
-  <p class="muted" id="log-info">{{ (device.log_lines or []) | length }} lignes conservées (1000 max). La Raspi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).</p>
+  <pre class="log" id="log-box">{{ (device.log_lines or [])[-200:] | join('\n') or t("Aucune ligne reçue pour l'instant.") }}</pre>
+  <p class="muted" id="log-info">{{ t("{n} lignes conservées (1000 max). La Raspi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).", n=(device.log_lines or []) | length) }}</p>
   </div>
 
   <div class="tab-panel" role="tabpanel" id="admin-commandes" hidden>
-    <p class="muted">Les 20 dernières commandes envoyées à cette Raspi.</p>
+    <p class="muted">{{ t("Les 20 dernières commandes envoyées à cette Raspi.") }}</p>
     <div class="table-wrap">
     <table class="compact">
-      <thead><tr><th>Quand</th><th>Commande</th><th>Par</th><th>État</th><th></th></tr></thead>
+      <thead><tr><th>{{ t("Quand") }}</th><th>{{ t("Commande") }}</th><th>{{ t("Par") }}</th><th>{{ t("État") }}</th><th></th></tr></thead>
       <tbody>
       {% for c in commands %}
         <tr>
           <td>{{ c.created_at | local('%d/%m %H:%M') }}</td>
-          <td>{{ command_labels[c.type] }}{% if c.payload.name %} : {{ c.payload.name }}{% endif %}</td>
+          <td>{{ t(command_labels[c.type]) }}{% if c.payload.name %} : {{ c.payload.name }}{% endif %}</td>
           <td>{{ c.username or '—' }}</td>
-          <td><span class="badge {{ {'done': 'ok', 'failed': 'bad', 'pending': 'warn'}.get(c.status, '') }}">{{ {'pending': 'en attente', 'done': 'effectuée', 'failed': 'échec', 'cancelled': 'annulée', 'expired': 'expirée'}[c.status] }}</span>
+          <td><span class="badge {{ {'done': 'ok', 'failed': 'bad', 'pending': 'warn'}.get(c.status, '') }}">{{ {'pending': t("en attente"), 'done': t("effectuée"), 'failed': t("échec"), 'cancelled': t("annulée"), 'expired': t("expirée")}[c.status] }}</span>
             {% if c.acked_at %}<span class="muted">{{ c.acked_at | local('%H:%M') }}</span>{% endif %}
-            {% if c.result %}<span class="muted" title="{{ c.result }}">ⓘ</span>{% endif %}</td>
+            {% if c.result %}<span class="muted" title="{{ c.result | known }}">ⓘ</span>{% endif %}</td>
           <td>{% if c.status == 'pending' %}
             <form method="post" action="{{ url_for('web.cancel_command', device_id=device.id, cid=c.id) }}" class="inline">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">annuler</button></form>{% endif %}</td>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">{{ t("annuler") }}</button></form>{% endif %}</td>
         </tr>
-      {% else %}<tr><td colspan="5" class="muted">Aucune commande.</td></tr>{% endfor %}
+      {% else %}<tr><td colspan="5" class="muted">{{ t("Aucune commande.") }}</td></tr>{% endfor %}
       </tbody>
     </table>
     </div>
   </div>
 
   <div class="tab-panel danger-zone" role="tabpanel" id="admin-jeton" hidden>
-    <p class="muted">Le jeton permet à la Raspi de se connecter. Régénère-le si tu dois réinstaller la Raspi ; révoque-le s'il est perdu ou volé.</p>
+    <p class="muted">{{ t("Le jeton permet à la Raspi de se connecter. Régénère-le si tu dois réinstaller la Raspi ; révoque-le s'il est perdu ou volé.") }}</p>
     <form method="post" action="{{ url_for('web.device_token', device_id=device.id) }}" class="inline"
-          onsubmit="return confirm('L\'ancien jeton cessera de fonctionner. Continuer ?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">Régénérer le jeton</button></form>
+          onsubmit='return confirm({{ t("L'ancien jeton cessera de fonctionner. Continuer ?") | tojson }})'>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="secondary">{{ t("Régénérer le jeton") }}</button></form>
     {% if not device.revoked %}
     <form method="post" action="{{ url_for('web.device_revoke', device_id=device.id) }}" class="inline"
-          onsubmit="return confirm('Cette Raspi ne pourra plus se synchroniser. Continuer ?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">Révoquer le jeton</button></form>
+          onsubmit='return confirm({{ t("Cette Raspi ne pourra plus se synchroniser. Continuer ?") | tojson }})'>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="danger">{{ t("Révoquer le jeton") }}</button></form>
     {% endif %}
     <form method="post" action="{{ url_for('web.device_delete', device_id=device.id) }}" class="row">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input name="confirm_name" placeholder="nom de l'appareil pour confirmer">
-      <button class="danger">Supprimer l'appareil</button>
+      <input name="confirm_name" placeholder="{{ t("nom de l'appareil pour confirmer") }}">
+      <button class="danger">{{ t("Supprimer l'appareil") }}</button>
     </form>
   </div>
 </section>
@@ -339,12 +342,13 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const d = await res.json();
       const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
-      box.textContent = d.lines.length ? d.lines.join("\n") : "Aucune ligne reçue pour l'instant.";
+      box.textContent = d.lines.length ? d.lines.join("\n") : t("Aucune ligne reçue pour l'instant.");
       if (atBottom) toBottom();
-      const seen = d.last_seen ? new Date(d.last_seen).toLocaleTimeString("fr-FR") : "jamais";
-      info.textContent = `${d.lines.length} / ${d.total} lignes · dernier contact de la Raspi : ${seen} · rafraîchi à ${new Date(d.fetched_at).toLocaleTimeString("fr-FR")}`;
+      const seen = d.last_seen ? new Date(d.last_seen).toLocaleTimeString("fr-FR") : t("jamais");
+      info.textContent = t("{n} / {total} lignes · dernier contact de la Raspi : {seen} · rafraîchi à {time}",
+        { n: d.lines.length, total: d.total, seen, time: new Date(d.fetched_at).toLocaleTimeString("fr-FR") });
     } catch (e) {
-      info.textContent = `Rafraîchissement impossible : ${e.message}`;
+      info.textContent = t("Rafraîchissement impossible : {err}", { err: e.message });
     } finally { btn.disabled = false; }
   }
   btn.addEventListener("click", refresh);

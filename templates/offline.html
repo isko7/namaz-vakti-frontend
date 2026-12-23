@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#11665a">
   <title>Pas de connexion · Namaz Vakti</title>
-  {# Page autonome (styles et logo intégrés) : elle est affichée sans réseau, depuis le cache du service worker. #}
+  {# Page autonome (styles, logo et langues intégrés) : elle est affichée sans réseau, depuis le cache du service worker.
+     Mise en cache une seule fois, elle contient donc toutes les langues et choisit d'après le cookie. #}
   <style>
     body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-items:center; box-sizing:border-box;
            padding:max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
@@ -24,11 +25,22 @@
     <svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(8 8)" fill="#fff">
       <path d="M40 29A16 16 0 0 1 19 8a16 16 0 1 0 21 21z"/>
       <path d="M34 4l1.5 3.4L39 8.6l-3.5 1.2L34 13.4l-1.5-3.6L29 8.6l3.5-1.2z"/></g></svg>
-    <h1>Pas de connexion</h1>
-    <p>Namaz Vakti n'est pas joignable pour le moment.</p>
-    <p>Les Raspis continuent de jouer l'ezan à l'heure&nbsp;: elles gardent les horaires de la semaine.</p>
-    <button type="button" onclick="location.reload()">Réessayer</button>
+    <h1 data-t="title">Pas de connexion</h1>
+    <p data-t="down">Namaz Vakti n'est pas joignable pour le moment.</p>
+    <p data-t="raspi">Les Raspis continuent de jouer l'ezan à l'heure&nbsp;: elles gardent les horaires de la semaine.</p>
+    <button type="button" data-t="retry" onclick="location.reload()">Réessayer</button>
   </div>
-  <script>addEventListener("online", () => location.reload());   // le réseau revient : on recharge la page demandée</script>
+  <script>
+    (function () {
+      var texts = {{ offline_texts | tojson }}, lang = (/(?:^|; )lang=(\w+)/.exec(document.cookie) || [])[1], d = texts[lang];
+      if (d) {
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = d.title + " · Namaz Vakti";
+        document.querySelectorAll("[data-t]").forEach(function (n) { n.textContent = d[n.dataset.t]; });
+      }
+      addEventListener("online", function () { location.reload(); });   // le réseau revient : on recharge la page demandée
+    })();
+  </script>
 </body>
 </html>
