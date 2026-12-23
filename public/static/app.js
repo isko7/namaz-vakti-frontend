@@ -193,7 +193,9 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     title.textContent = name || src.split("/").pop();
     bar.hidden = false;
     document.body.classList.add("has-player");
-    audio.play().catch((e) => { title.textContent = t("Lecture impossible : {err}", { err: e.message }); });
+    audio.play().catch((e) => {
+      if (e.name !== "AbortError") title.textContent = t("Lecture impossible : {err}", { err: e.message });   // AbortError : pause ou autre MP3 choisi avant la fin du chargement
+    });
   };
 
   document.addEventListener("click", (e) => {
