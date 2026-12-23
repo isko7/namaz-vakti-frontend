@@ -1,5 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ t("Bibliothèque MP3") }}{% endblock %}
+{# Un bout de fichier dans la fenêtre ✂ : écoute, forme d'onde et curseur. #}
+{% macro trim_lane(side, name, listen, place, point) %}
+  <section class="trim-lane" data-side="{{ side }}">
+    <div class="trim-head"><button type="button" class="play-btn" data-src="" aria-label="{{ listen }}" title="{{ listen }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button><h3>{{ name }}</h3>{{ caller() }}</div>
+    <canvas class="trim-wave" title="{{ place }}"></canvas>
+    <input type="range" step="0.05" aria-label="{{ point }}">
+    <p class="trim-info"></p>
+  </section>
+{% endmacro %}
 {% block content %}
 <h1>{{ t("Bibliothèque MP3") }}</h1>
 <div id="trim-config" hidden data-backend="{{ backend }}" data-token-url="{{ url_for('web.blob_token') }}"
@@ -23,8 +32,8 @@
 
 {% if backend != 'unconfigured' and files %}
 <section class="card">
-  <h2>✂ {{ t("Silence au début des fichiers") }}</h2>
-  <p class="muted">{{ t("Certains MP3 commencent par plusieurs secondes de silence avant le premier « Allahu Akbar ». L'analyse se fait dans ton navigateur ; la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Raspis téléchargent la nouvelle version au prochain passage. Pour un seul fichier, utilise le bouton ✂ de sa ligne.") }}</p>
+  <h2>✂ {{ t("Silence au début et à la fin des fichiers") }}</h2>
+  <p class="muted">{{ t("Certains MP3 commencent par plusieurs secondes de silence, ou finissent par un long blanc qui retarde la dua. L'analyse se fait dans ton navigateur ; la coupe se fait sans réencodage (aucune perte de qualité) et remplace le fichier : les Raspis téléchargent la nouvelle version au prochain passage. Pour choisir toi-même où couper un fichier, utilise le bouton ✂ de sa ligne.") }}</p>
   <button type="button" id="trim-scan" class="secondary">{{ t("Analyser toute la bibliothèque") }}</button>
   <div id="trim-results"></div>
 </section>
@@ -44,7 +53,7 @@
         <td><code title="{{ f.sha256 }}">{{ f.sha256[:12] }}…</code></td>
         <td>{{ f.created_at | local }}</td>
         <td class="actions">{% if backend != 'unconfigured' and c not in retired %}<button type="button" class="icon-btn trim-btn" data-id="{{ f.id }}" data-url="{{ f.url }}"
-                data-name="{{ f.name }}" data-category="{{ f.category }}" title="{{ t("Couper le silence au début") }}" aria-label="{{ t("Couper le silence au début de {name}", name=f.name) }}">✂</button>{% endif %}
+                data-name="{{ f.name }}" data-category="{{ f.category }}" title="{{ t("Couper le début ou la fin") }}" aria-label="{{ t("Couper le début ou la fin de {name}", name=f.name) }}">✂</button>{% endif %}
           <form method="post" action="{{ url_for('web.audio_delete', audio_id=f.id) }}" class="inline"
                   onsubmit='return confirm({{ t("Supprimer {name} ? Les Raspis l'effaceront.", name=f.name) | tojson }})'>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link">{{ t("supprimer") }}</button></form></td>
@@ -56,17 +65,17 @@
 {% endfor %}
 
 <dialog id="trim-dialog" class="slot-dialog trim-dialog" aria-labelledby="trim-title">
-  <h2 id="trim-title">{{ t("Couper le silence") }}</h2>
+  <h2 id="trim-title"></h2>
   <p class="muted trim-status" aria-live="polite"></p>
-  <canvas class="trim-wave" title="{{ t("Clique pour placer le début") }}"></canvas>
-  <input type="range" min="0" max="20" step="0.05" value="0" aria-label="{{ t("Point de départ (secondes)") }}">
-  <p class="trim-info"></p>
+  {% call trim_lane("start", t("Début"), t("Écouter le début"), t("Clique pour placer le début"), t("Point de départ (secondes)")) %}<span class="muted">{{ t("20 premières secondes") }}</span>{% endcall %}
+  {% call trim_lane("end", t("Fin"), t("Écouter la fin"), t("Clique pour placer la fin"), t("Point de fin (secondes)")) %}<select class="trim-view" aria-label="{{ t("Partie affichée") }}">
+      <option value="60">{{ t("dernière minute") }}</option><option value="120">{{ t("2 dernières minutes") }}</option><option value="0">{{ t("tout le fichier") }}</option></select>{% endcall %}
+  <p class="trim-result" aria-live="polite"></p>
+  <p class="muted">{{ t("Le fichier d'origine est remplacé : télécharge-le avant si tu veux le garder.") }}</p>
   <div class="dialog-actions">
-    <button type="button" class="secondary trim-preview">{{ t("▶ Écouter à partir du point de coupe") }}</button>
     <button type="button" class="trim-apply" disabled>{{ t("✂ Couper et remplacer") }}</button>
     <button type="button" class="link trim-cancel">{{ t("Annuler") }}</button>
   </div>
-  <p class="muted">{{ t("Les 20 premières secondes sont affichées. En grisé, la partie qui sera retirée. Clique sur la forme d'onde ou déplace le curseur pour ajuster.") }}</p>
 </dialog>
 {% endblock %}
 {% block scripts %}

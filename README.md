@@ -99,6 +99,8 @@ Le navigateur envoie le fichier directement à Vercel Blob, sans passer par la l
 
 Les blobs sont publics, avec un suffixe aléatoire dans l'URL : les Raspis les téléchargent sans jeton Blob.
 
+Le bouton ✂ d'un fichier coupe son début, sa fin, ou les deux. La coupe se fait dans le navigateur, sans réencodage, et le résultat remplace le fichier. **Analyser toute la bibliothèque** repère les silences à couper : au début à partir de 0,3 s, à la fin à partir de 3 s. À la fin, 2 s sont gardées après le dernier son, le temps que l'écho s'éteigne et avant que la dua commence.
+
 ## API des Raspis
 
 `POST /api/device/sync`, en-tête `Authorization: Bearer <jeton de la Raspi>`
