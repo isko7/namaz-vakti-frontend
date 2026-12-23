@@ -3,7 +3,7 @@ import os
 import re
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
@@ -147,7 +147,7 @@ def hijri_label(info):
     return f"{d} {t(hijri.MONTHS[m - 1])} {y}"
 
 
-def today_data(city_id, plan, settings):
+def today_data(city_id, plan):
     """Données de la page appareil pour today.js : horaires d'hier à J+7, dates hégiriennes, Kıble,
     jours saints, ezan prévus. Tout le reste (lune, arc du soleil, Ramazan…) est calculé dans le navigateur."""
     if not city_id:
@@ -171,11 +171,9 @@ def today_data(city_id, plan, settings):
             "files": {p: (plan.get(f"{iso}|{p}") or {}).get("name", "").removesuffix(".mp3")
                       for p in ("fajr", "dhuhr", "asr", "maghrib", "isha")},
         })
-    settings = settings or {}
     city = db.query("SELECT name, lat, lon, geo_label FROM cities WHERE id = %s", (city_id,), one=True)
     geo_info = {"lat": city["lat"], "lon": city["lon"], "label": city["geo_label"]} if city and city["lat"] is not None else None
-    return {"tz": str(DISPLAY_TZ), "days": days, "geo": geo_info,
-            "specials": {k: bool(settings.get(k, v)) for k, v in manifest.SPECIAL_DEFAULTS.items()}}
+    return {"tz": str(DISPLAY_TZ), "days": days, "geo": geo_info}
 
 
 # --------------------------------------------------------------------------- session
@@ -268,8 +266,10 @@ def device_detail(device_id):
                                status["status"].get("rotation"))
     ctx["rotation_known"] = "rotation" in status["status"]
     # Horloge, compte à rebours, Ramazan, Kandil, arc du soleil, Kıble : calculés par today.js.
-    ctx["today"] = today_data(device["city_id"], ctx["plan"], device["settings"])
-    ctx["specials_on"] = {k: bool((device["settings"] or {}).get(k, v)) for k, v in manifest.SPECIAL_DEFAULTS.items()}
+    ctx["today"] = today_data(device["city_id"], ctx["plan"])
+    ctx["salas"], ctx["salas_on"] = manifest.SALAS, manifest.salas_on(device["settings"])
+    ctx["sala_times"] = {f"{s['date']}|{s['prayer']}": s["time"] for s in manifest.salas_for(
+        [(date.fromisoformat(d["date"]), d["times"]) for d in ctx["week"]], device["settings"])}
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
@@ -487,12 +487,13 @@ def device_settings(device_id):
 @bp.post("/devices/<int:device_id>/alerts/<kind>")
 @login_required
 def device_alert_toggle(device_id, kind):
-    """Active / coupe une catégorie entière sur cette Raspi (interrupteur de la « Liste des Ezan ») :
-    ezan duası, alertes 10 / 45 min, salâ des soirs de Kandil."""
+    """Active / coupe un son sur cette Raspi (interrupteurs de la « Liste des Ezan ») :
+    ezan duası, alertes 10 / 45 min, salâ du jeudi soir, du vendredi et des soirs de Kandil."""
     device = auth.device_or_403(device_id)
-    labels = {"dua": t("Ezan duası après chaque ezan"), "sala": t("Salâ des soirs de Kandil"),
+    labels = {"dua": t("Ezan duası après chaque ezan"),
               "alert10": t("Alerte 10 min avant l'ezan et le lever du soleil"),
-              "alert45": t("Alerte 45 min avant l'ezan et le lever du soleil")}
+              "alert45": t("Alerte 45 min avant l'ezan et le lever du soleil"),
+              **{k: t(s["label"]) for k, s in manifest.SALAS.items()}}
     if kind not in labels:
         abort(404)
     enabled = request.form.get("enabled") == "1"
@@ -502,7 +503,7 @@ def device_alert_toggle(device_id, kind):
     db.audit(f"{kind}_{'on' if enabled else 'off'}", device_id=device_id)
     flash(t("{what} : activé. La Raspi l'appliquera au prochain passage.", what=labels[kind]) if enabled
           else t("{what} : désactivé. La Raspi l'appliquera au prochain passage.", what=labels[kind]))
-    return redirect(url_for("web.device_detail", device_id=device_id, _anchor=f"cat-{kind}"))
+    return redirect(url_for("web.device_detail", device_id=device_id, _anchor="cat-sala" if kind in manifest.SALAS else f"cat-{kind}"))
 
 
 @bp.post("/devices/<int:device_id>/files/<int:audio_id>/toggle")

@@ -7,7 +7,7 @@
   --secondary:#e8ecef; --secondary-text:#1d2330;
   --ok:#1f8a4c; --ok-bg:#dff3e7; --warn:#a96a12; --warn-bg:#fbf0dc; --bad:#c53030; --bad-bg:#fbe3e3;
   --code-bg:#1d2330; --code-text:#e6e9ef; --today:#f1f8f6; --current:#11665a; --current-text:#ffffff; --next:#fbf0dc;
-  --shadow:0 1px 2px rgba(16,24,40,.05);
+  --shadow:0 1px 2px rgba(16,24,40,.05); --kandil:#6a3fa0; --ramazan:#1f4a7a;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -17,7 +17,7 @@
   --secondary:#26313a; --secondary-text:#e4e8ec;
   --ok:#5fd394; --ok-bg:#16301f; --warn:#f0b65a; --warn-bg:#352812; --bad:#ff7b7b; --bad-bg:#3a1b1b;
   --code-bg:#0a0e11; --code-text:#d6dde3; --today:#15282a; --current:#3fb59f; --current-text:#06231e; --next:#352812;
-  --shadow:none;
+  --shadow:none; --kandil:#b9a0f0; --ramazan:#8fb6e8;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -28,7 +28,7 @@
     --secondary:#26313a; --secondary-text:#e4e8ec;
     --ok:#5fd394; --ok-bg:#16301f; --warn:#f0b65a; --warn-bg:#352812; --bad:#ff7b7b; --bad-bg:#3a1b1b;
     --code-bg:#0a0e11; --code-text:#d6dde3; --today:#15282a; --current:#3fb59f; --current-text:#06231e; --next:#352812;
-    --shadow:none;
+    --shadow:none; --kandil:#b9a0f0; --ramazan:#8fb6e8;
   }
 }
 
@@ -353,6 +353,10 @@ td.actions .icon-btn { width:30px; height:30px; margin-inline-end:8px; vertical-
 .alert-switch .switch { transform:scale(.85); }
 .alert-state { font-size:.78rem; font-weight:600; }
 .alert-state.on { color:var(--ok); } .alert-state.off { color:var(--bad); }
+/* les trois salâs : interrupteurs sous le titre, en ligne sur ordinateur, l'un sous l'autre sur téléphone */
+.sala-switches { flex-basis:100%; display:flex; flex-wrap:wrap; gap:4px 22px; padding-inline-start:20px; }
+.sala-switches .alert-switch { margin-inline-start:0; }
+.sala-switches .alert-state.off { color:var(--muted); }
 
 /* ------------------------------------------------------------ état en direct */
 .dot.live { animation:live-pulse 2s ease-in-out infinite; }
@@ -363,11 +367,10 @@ td.actions .icon-btn { width:30px; height:30px; margin-inline-end:8px; vertical-
 @keyframes tile-flash { from { background:var(--accent-soft); } }
 
 /* ------------------------------------------------------------ marques des jours saints (calendrier) */
-.day-mark { display:block; font-size:.66rem; font-weight:600; color:#6a3fa0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
+.day-mark { display:block; font-size:.66rem; font-weight:600; color:var(--kandil); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
 .day-mark.bayram, .day-mark.arife { color:var(--ok); }
-.day-mark.ramazan { color:#1f4a7a; }
-:root[data-theme="dark"] .day-mark { color:#b9a0f0; } :root[data-theme="dark"] .day-mark.ramazan { color:#8fb6e8; }
-.slot-special { display:block; font-size:.62rem; color:#6a3fa0; font-weight:600; }
+.day-mark.ramazan { color:var(--ramazan); }
+.slot-special { display:block; font-size:.62rem; color:var(--kandil); font-weight:600; white-space:nowrap; }
 
 /* ------------------------------------------------------------ villes : coordonnées */
 details.geo-line { margin:0 0 10px; }
@@ -532,6 +535,7 @@ dialog.ios-install li { margin:.5em 0; }
   table.week .wd { display:block; font-weight:400; font-size:.72rem; color:var(--muted); }
   table.week tr.today th::after { content:""; }
   .slot-label { max-width:46px; font-size:.6rem; }
+  .slot-special .word { display:none; }  /* « ☾ 18:12 » : la colonne garde sa largeur, la légende explique le croissant */
   .slot-btn { min-height:40px; padding:3px 1px; }
   dl { grid-template-columns:1fr; gap:2px; }
   dt { margin-top:8px; font-size:.82rem; }
@@ -545,6 +549,7 @@ dialog.ios-install li { margin:.5em 0; }
   .stat { padding:8px 10px; }
   .stat-value { font-size:1rem; }
   .alert-switch { margin-inline-start:0; flex-basis:100%; }
+  .sala-switches { padding-inline-start:0; }
   .fold-sub { flex-basis:100%; padding-inline-start:23px; font-size:.88rem; font-weight:500; }
   .fold-sub:not(:empty)::before { content:none; }
   .hero { --hero-fade:60px; }

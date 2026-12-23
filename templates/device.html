@@ -1,5 +1,15 @@
 {% extends "base.html" %}
 {% from "_times.html" import week_table %}
+{# Interrupteur d'un son entier (dua, alertes, salâs), sur la ligne de titre de sa catégorie. #}
+{% macro alert_switch(kind, on, what, state) %}
+<form method="post" action="{{ url_for('web.device_alert_toggle', device_id=device.id, kind=kind) }}" class="alert-switch">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="enabled" value="{{ '0' if on else '1' }}">
+  <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" title="{{ t("{what} : cliquer pour couper", what=what) if on else t("{what} : cliquer pour activer", what=what) }}"
+          aria-label="{{ what }}"><span></span></button>
+  <span class="alert-state {{ 'on' if on else 'off' }}">{{ state }}</span>
+</form>
+{% endmacro %}
 {% block title %}{{ device.name }}{% endblock %}
 {% block hero %}
 {% set s = st.status %}
@@ -48,11 +58,12 @@
 {% if city %}
 <section class="card" id="horaires">
   <h2>{{ t("Horaires") }} <span class="muted">· {{ t("7 prochains jours") }}</span></h2>
-  {{ week_table(week, schedule, now_local, present, plan, specials_on) }}
+  {{ week_table(week, schedule, now_local, present, plan, sala_times) }}
   <p class="muted legend">
     <span class="legend-item"><span class="legend-swatch rotation">{{ t("Nom") }}</span> {{ t("prévu par la rotation") }}</span>
     <span class="legend-item"><span class="legend-swatch chosen">♪ {{ t("Nom") }}</span> {{ t("choisi pour ce créneau") }}</span>
     <span class="legend-item">⏳ {{ t("pas encore sur la Raspi") }}</span>
+    {% if sala_times %}<span class="legend-item"><span class="slot-special">☾</span> {{ t("salâ avant l'ezan") }}</span>{% endif %}
   </p>
   <p class="muted">{{ t("Clique sur un horaire pour choisir l'ezan joué à ce moment-là.") }}
     {% if not rotation_known %}{{ t("La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).") }}{% endif %}</p>
@@ -155,22 +166,18 @@
           <span class="cat-count" title="{{ t("actifs / total") }}">{{ g.active | length }}/{{ g.rows | length }}</span>
           {% if cat_missing %}<span class="badge warn">{{ t("{n} en attente", n=cat_missing | length) }}</span>
           {% elif g.active %}<span class="badge ok">{{ t("ok") }}</span>{% else %}<span class="badge">{{ t("aucun actif") }}</span>{% endif %}
-          {% if g.cat in ('dua', 'alert10', 'alert45', 'sala') %}
-          {% set on = specials_on[g.cat] if g.cat in specials_on else device.settings.get(g.cat, True) %}
+          {% if g.cat in ('dua', 'alert10', 'alert45') %}
+          {% set on = device.settings.get(g.cat, True) %}
           {% set what = {'dua': t("Ezan duası, lue juste après chaque ezan"),
                          'alert10': t("Alerte 10 min avant chaque ezan et avant le lever du soleil"),
-                         'alert45': t("Alerte 45 min avant chaque ezan et avant le lever du soleil"),
-                         'sala': t("Salâ avant le Yatsı, les soirs de Kandil")}[g.cat] %}
+                         'alert45': t("Alerte 45 min avant chaque ezan et avant le lever du soleil")}[g.cat] %}
           {% set state = {'dua': (t("lue après chaque ezan"), t("désactivée")),
-                          'alert10': (t("alerte active"), t("alerte coupée")), 'alert45': (t("alerte active"), t("alerte coupée")),
-                          'sala': (t("joué les soirs de Kandil"), t("désactivé"))}[g.cat] %}
-          <form method="post" action="{{ url_for('web.device_alert_toggle', device_id=device.id, kind=g.cat) }}" class="alert-switch">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="enabled" value="{{ '0' if on else '1' }}">
-            <button class="switch" role="switch" aria-checked="{{ 'true' if on else 'false' }}" title="{{ t("{what} : cliquer pour couper", what=what) if on else t("{what} : cliquer pour activer", what=what) }}"
-                    aria-label="{{ what }}"><span></span></button>
-            <span class="alert-state {{ 'on' if on else 'off' }}">{{ state[0] if on else state[1] }}</span>
-          </form>
+                          'alert10': (t("alerte active"), t("alerte coupée")), 'alert45': (t("alerte active"), t("alerte coupée"))}[g.cat] %}
+          {{ alert_switch(g.cat, on, what, state[0] if on else state[1]) }}
+          {% elif g.cat == 'sala' %}
+          <div class="sala-switches">
+            {% for kind, s in salas.items() %}{{ alert_switch(kind, salas_on[kind], t(s.label), t(s.when)) }}{% endfor %}
+          </div>
           {% endif %}
         </summary>
         {% if g.rows %}

@@ -156,7 +156,8 @@ def _check():
     names = [*hijri.MONTHS, *hijri.KANDILS.values(), "Regaip Kandili", "Début du Ramazan", "Ramazan Bayramı", "Kurban Bayramı", "Kurban Bayramı Arifesi", "Ramazan Bayramı Arifesi",
              "Aşure Günü", "Ramazan, {n}e jour", "Ramazan Bayramı ({n}. gün)", "Kurban Bayramı ({n}. gün)", "Hicrî Yılbaşı {n}"]
     tables = [*web.WEEKDAYS, *web.PRAYER_NAMES.values(), "Güneş", *web.COMMAND_LABELS.values(), *web.EVENT_KINDS.values(),
-              *manifest.CATEGORY_LABELS.values(), *manifest.RETIRED_CATEGORIES.values(), *geo.CARDINALS, *names]
+              *manifest.CATEGORY_LABELS.values(), *manifest.RETIRED_CATEGORIES.values(), *geo.CARDINALS, *names,
+              *(s[k] for s in manifest.SALAS.values() for k in ("label", "when"))]
     from app import OFFLINE_TEXTS
     tables += [*OFFLINE_TEXTS.values(), *(web.power_state(v)["text"] for v in (0, 1, 0x10000, 2)), "Kıble", "Date hégirienne", "Hégirien (court)", "Imsak", "o", "Ko", "Mo", "Go"]
     for msg in [*tables, *STORED]:

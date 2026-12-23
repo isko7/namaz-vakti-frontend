@@ -50,7 +50,13 @@ Sur la page d'un appareil :
 - **Ramazan** : le compte à rebours vise l'iftar (« İftar · 17:08 », avec la durée du jeûne du jour), puis la fin du sahur (« İmsak · 06:58 »).
 - **La journée** : arc du soleil en temps réel entre les horaires (ciel qui change de couleur, lune la nuit).
 - **Kıble** : calculée à partir des coordonnées de la ville (trouvées automatiquement via Open-Meteo, ou saisies sur la page Villes). La boussole montre la direction de La Mecque et le soleil en direct. Elle donne l'heure du jour où le soleil est face à la Kıble (ou dans le dos), sinon la prochaine date : en hiver en France, le soleil ne passe pas dans cette direction, et Diyanet ne donne alors pas d'heure. Sur téléphone, la boussole peut suivre l'orientation de l'appareil. La carte est repliée à l'arrivée ; son titre donne la direction et la prochaine heure de la Kıble.
-- **Salâ de Kandil** (catégorie MP3 « Salâ de Kandil », désactivée par défaut sur chaque Raspi) : salâ avant le Yatsı les soirs de Kandil. Nécessite l'agent Raspi 2.0.5. Le son d'iftar a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
+- **Salâ** (catégorie MP3 `sala`) : trois interrupteurs dans la « Liste des Ezan » de chaque Raspi, désactivés par défaut et ouverts à tout utilisateur de la Raspi, comme les alertes et l'ezan duası.
+  - **Jeudi soir** : 30 min avant le Yatsı.
+  - **Vendredi** : 1 h avant l'Öğle.
+  - **Soirs de Kandil** : 30 min avant le Yatsı (une seule salâ si le Kandil tombe un jeudi).
+
+  L'ezan reste à l'heure, et le calendrier affiche l'heure de la salâ. S'il y a plusieurs MP3, la Raspi en tire un au hasard. Les délais se règlent dans `SALAS` (`namaz/manifest.py`), sans mise à jour des Raspis. Nécessite l'agent Raspi 2.0.8 : les versions précédentes jouent la salâ à l'heure du Yatsı, juste avant l'ezan, et rien le vendredi.
+- Le **son d'iftar** a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
 
 Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
 
