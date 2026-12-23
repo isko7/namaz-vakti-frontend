@@ -1,6 +1,7 @@
 {# Tableau des 7 prochains jours ; le vakit en cours est surligné par app.js (heure de Paris). #}
 {# schedule (page appareil) : {"AAAA-MM-JJ|prière": créneau programmé} → cellules cliquables. #}
-{% macro week_table(week, schedule=none, now_local='', present=(), plan={}, specials_on={}) %}
+{# sala_times : {"AAAA-MM-JJ|prière": "HH:MM"} → salâ jouée avant cet ezan. #}
+{% macro week_table(week, schedule=none, now_local='', present=(), plan={}, sala_times={}) %}
 {% if week %}
 <div class="week-status muted" aria-live="polite"></div>
 <div class="table-wrap">
@@ -30,7 +31,8 @@
                     data-label="{{ d.weekday }} {{ d.day }} · {{ name }} {{ hm }}" data-audio="{{ slot.audio_id if slot else '' }}" data-planned="{{ p.audio_id if p else '' }}"
                     title="{% if slot %}{{ t("Ezan choisi : {name} — cliquer pour changer", name=slot.name) }}{% elif p %}{{ t("Prévu par la rotation : {name} — cliquer pour choisir un autre ezan", name=p.name) }}{% else %}{{ t("Choisir l'ezan joué à {prayer} {time}", prayer=name, time=hm) }}{% endif %}">
               <span class="slot-time">{{ hm }}</span>
-              {% if key == 'isha' and specials_on.get('sala') and (holy | selectattr('type', 'equalto', 'kandil') | list) %}<span class="slot-special" title="{{ t("Salâ de Kandil avant l'ezan") }}">☾ {{ t("salâ") }}</span>{% endif %}
+              {% set sala = sala_times.get(d.date ~ '|' ~ key) %}
+              {% if sala %}<span class="slot-special" title="{{ t("Salâ à {time}, avant l'ezan", time=sala) }}">☾ <span class="word">{{ t("salâ") }}</span> <bdi>{{ sala }}</bdi></span>{% endif %}
               {% if p %}<span class="slot-label {{ p.kind }}">{% if p.kind == 'chosen' %}♪ {% endif %}{{ p.name | replace('.mp3', '') }}{% if p.kind != 'rotation' and p.audio_id not in present %} <span class="slot-wait" title="{{ t("pas encore sur la Raspi") }}">⏳</span>{% endif %}</span>
               {% else %}<span class="slot-add" aria-hidden="true">+</span>{% endif %}
             </button>

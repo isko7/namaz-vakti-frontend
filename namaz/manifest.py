@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+from datetime import datetime, time, timedelta
 
 from . import db, hijri
 
@@ -20,27 +21,45 @@ CATEGORY_LABELS = {
     "bird": "Lever du soleil (oiseaux)",
     "alert10": "Alerte 10 min avant",
     "alert45": "Alerte 45 min avant",
-    "sala": "Salâ de Kandil",
+    "sala": "Salâ du vendredi et des Kandils",
 }
-# Catégories jouées seulement certains jours, et désactivées par défaut sur chaque Raspi.
-SPECIAL_DEFAULTS = {"sala": False}
-
-
-def specials_for(days_times, settings):
-    """Sons spéciaux à jouer juste avant un ezan, calculés avec les dates hégiriennes de Diyanet :
-    salâ avant le Yatsı les soirs de Kandil."""
-    settings = settings or {}
-    infos = [hijri.day_info(d, t) for d, t in days_times]
-    events = hijri.events_for(infos)
-    out = []
-    for d, _ in days_times:
-        ev = events.get(d)
-        if settings.get("sala", SPECIAL_DEFAULTS["sala"]) and hijri.is_kandil_eve(ev):
-            name = next(e["name"] for e in ev if e["type"] == "kandil")
-            out.append({"date": d.isoformat(), "prayer": "isha", "category": "sala", "name": name})
-    return out
+# Les trois salâs. Même catégorie de MP3, un interrupteur (réglage) chacune, désactivées par défaut sur chaque Raspi.
+# « before » : minutes avant l'ezan de « prayer », répétées en toutes lettres dans « when » (à changer ensemble).
+SALAS = {
+    "sala_thursday": {"prayer": "isha", "before": 30, "label": "Salâ du jeudi soir", "when": "Jeudi soir, 30 min avant le Yatsı"},
+    "sala_friday": {"prayer": "dhuhr", "before": 60, "label": "Salâ du vendredi", "when": "Vendredi, 1 h avant l'Öğle"},
+    "sala": {"prayer": "isha", "before": 30, "label": "Salâ des soirs de Kandil", "when": "Soirs de Kandil, 30 min avant le Yatsı"},
+}
 MANIFEST_SCHEMA = 1
 SCHEDULABLE = ("fajr", "dhuhr", "asr", "maghrib", "isha")
+
+
+def salas_on(settings):
+    """Salâs activées sur une Raspi : {"sala_thursday": True, "sala_friday": False, "sala": False}."""
+    return {kind: bool((settings or {}).get(kind)) for kind in SALAS}
+
+
+def salas_for(days_times, settings):
+    """Salâs à jouer sur ces jours consécutifs [(date, horaires)], avec leur heure. Kandils : dates hégiriennes de Diyanet.
+    Un jeudi soir de Kandil (Regaip…) ne donne qu'une salâ."""
+    on = salas_on(settings)
+    events = hijri.events_for([hijri.day_info(d, times) for d, times in days_times])
+    out = []
+    for d, times in days_times:
+        kandil = next((e["name"] for e in events.get(d, []) if e["type"] == "kandil"), None)
+        kinds = []
+        if on["sala"] and kandil:
+            kinds.append(("sala", kandil))
+        elif on["sala_thursday"] and d.weekday() == 3:
+            kinds.append(("sala_thursday", "jeudi soir"))
+        if on["sala_friday"] and d.weekday() == 4:
+            kinds.append(("sala_friday", "vendredi"))
+        for kind, name in kinds:
+            prayer = SALAS[kind]["prayer"]
+            if times.get(prayer):
+                at = datetime.combine(d, time.fromisoformat(times[prayer])) - timedelta(minutes=SALAS[kind]["before"])
+                out.append({"date": at.date().isoformat(), "time": f"{at:%H:%M}", "prayer": prayer, "name": name})
+    return out
 
 
 def scheduled_slots(device_id, since_days=1):
@@ -147,6 +166,7 @@ def build(device):
 
     agent = db.query("SELECT version, url, sha256 FROM agent_release WHERE id = 1", one=True)
     settings = device["settings"] or {}
+    salas = salas_for(days_times, settings)
 
     return {
         "schema": MANIFEST_SCHEMA,
@@ -159,7 +179,11 @@ def build(device):
         },
         # Ezan duası : lue juste après chaque ezan (agent >= 2.0.7). Active par défaut, sans choix par créneau.
         "after_ezan": {"dua": bool(settings.get("dua", True))},
-        "specials": specials_for(days_times, settings),
+        # Salâs à heure fixe (agent >= 2.0.8). Les agents plus anciens ne lisent que « specials » : salâ à l'heure du Yatsı,
+        # l'ezan juste après ; celle du vendredi leur est inconnue.
+        "salas": salas,
+        "specials": [{"date": s["date"], "prayer": "isha", "category": "sala", "name": s["name"]}
+                     for s in salas if s["prayer"] == "isha"],
         "files": [_file_entry(by_id[fid]) for fid in sorted(needed)],
         "playlists": playlists,
         "scheduled": [{"date": s["day"].isoformat(), "prayer": s["prayer"], "audio_id": s["audio_id"], "name": s["name"]}

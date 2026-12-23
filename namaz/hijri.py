@@ -88,18 +88,10 @@ def events_for(days):
     return out
 
 
-def is_kandil_eve(events):
-    return any(e["type"] == "kandil" for e in events or [])
-
-
-def is_ramazan(events):
-    return any(e["type"] == "ramazan" for e in events or [])
-
-
 def day_info(day, times):
     """Infos hégiriennes d'un jour à partir de ce qu'on a mémorisé de Diyanet."""
     h = parse_short(times.get("hijri_short"))
     return {"date": day, "hijri": h, "hijri_long": long_label(h, times.get("hijri")), "qibla": times.get("qibla")}
 
 
-__all__ = ["MONTHS", "parse_short", "long_label", "events_for", "is_kandil_eve", "is_ramazan", "day_info", "date"]
+__all__ = ["MONTHS", "parse_short", "long_label", "events_for", "day_info", "date"]
