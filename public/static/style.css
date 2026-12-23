@@ -553,6 +553,9 @@ dialog.ios-install li { margin:.5em 0; }
   .hero-info { padding:16px 16px 18px; gap:8px; }
   .hero-arc { min-height:190px; }
   .hero-title { font-size:1.25rem; }
+  /* « Mercredi 23 décembre 2026 » et la date hégirienne sur une seule ligne, même sur un écran de 360px */
+  .hero-date { font-size:clamp(.82rem, 3.75vw, .92rem); gap:6px 8px; }
+  .hero-hijri { font-size:.87em; gap:5px; padding-inline:5px 9px; }
   /* deux blocs plus étroits, calés sur les bords, contenu centré */
   .hero-tiles { max-width:none; display:flex; justify-content:space-between; gap:12px; margin-top:6px; }
   .tile { flex:0 0 max(44%, 122px); padding:8px 8px 9px; text-align:center; }

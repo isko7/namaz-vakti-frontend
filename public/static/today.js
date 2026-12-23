@@ -158,7 +158,7 @@ const inDays = (n) => nb(LOCALE !== "fr-FR" ? relFmt.format(n, "day") : n === 0 
 let upcomingCache = null;
 function renderHeader() {
   const iso = todayIso();
-  heroDate.textContent = capFirst(dateFr(iso));
+  heroDate.textContent = capFirst(dateFr(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
   const x = hijriOf(iso);
   ncHijri.textContent = x ? hijriLabel(x.h) + (x.exact ? "" : " (≈)") : "";
   const ph = moonPhase();
