@@ -37,7 +37,6 @@ JS_MESSAGES = {
     "Berat Kandili": ("Berat Kandili", "Night of Bara'ah", "Noche de Baraa", "Baraa-Nacht", "ليلة النصف من شعبان"),
     "Kadir Gecesi": ("Kadir Gecesi", "Laylat al-Qadr", "Noche del Destino", "Nacht der Bestimmung", "ليلة القدر"),
     "Début du Ramazan": ("Ramazan başlangıcı", "Start of Ramadan", "Inicio del Ramadán", "Beginn des Ramadan", "بداية رمضان"),
-    "Ramazan, {n}e jour": ("Ramazan'ın {n}. günü", "Ramadan, day {n}", "Ramadán, día {n}", "Ramadan, Tag {n}", "رمضان، اليوم {n}"),
     "Ramazan Bayramı": ("Ramazan Bayramı", "Eid al-Fitr", "Eid al-Fitr", "Ramadanfest", "عيد الفطر"),
     "Ramazan Bayramı ({n}. gün)": ("Ramazan Bayramı ({n}. gün)", "Eid al-Fitr (day {n})", "Eid al-Fitr (día {n})",
                                    "Ramadanfest (Tag {n})", "عيد الفطر (اليوم {n})"),

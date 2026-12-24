@@ -6,7 +6,7 @@ traduction dans les autres langues. Un texte absent de `translations.py` s'affic
   - gabarits et Python : `t("Bonjour {name}", name=…)` ; `th(…)` si le texte contient du HTML ;
   - navigateur : `t("…", {name: …})`, défini dans base.html avec les textes de `JS_MESSAGES` ;
   - textes français déjà enregistrés (messages de la Raspi, état des récupérations) : filtre `known` ;
-  - noms des jours saints (« Ramazan, 12e jour ») : filtre `evname`.
+  - noms des jours saints (« Ramazan Bayramı (1. gün) ») : filtre `evname`.
 
 La langue est choisie par appareil, dans le cookie « lang ». Contrôle des traductions manquantes :
 `python -m namaz.i18n`.
@@ -154,7 +154,7 @@ def _check():
     js = used({**inline, **{p.name: p.read_text(encoding="utf-8") for p in root.glob("public/static/*.js")}})
     # Textes choisis à l'exécution (listes et tables du code).
     names = [*hijri.MONTHS, *hijri.KANDILS.values(), "Regaip Kandili", "Début du Ramazan", "Ramazan Bayramı", "Kurban Bayramı", "Kurban Bayramı Arifesi", "Ramazan Bayramı Arifesi",
-             "Aşure Günü", "Ramazan, {n}e jour", "Ramazan Bayramı ({n}. gün)", "Kurban Bayramı ({n}. gün)", "Hicrî Yılbaşı {n}"]
+             "Aşure Günü", "Ramazan Bayramı ({n}. gün)", "Kurban Bayramı ({n}. gün)", "Hicrî Yılbaşı {n}"]
     tables = [*web.WEEKDAYS, *web.PRAYER_NAMES.values(), "Güneş", *web.COMMAND_LABELS.values(), *web.EVENT_KINDS.values(),
               *manifest.CATEGORY_LABELS.values(), *manifest.RETIRED_CATEGORIES.values(), *geo.CARDINALS, *names,
               *(s[k] for s in manifest.SALAS.values() for k in ("label", "when"))]

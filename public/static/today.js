@@ -106,7 +106,7 @@ const eventsOf = (iso) => {
   const ev = [];
   if (KANDILS[`${m}-${dd}`]) ev.push({ type: "kandil", name: KANDILS[`${m}-${dd}`] });
   if (weekday(iso) === 4 && nx && nx[1] === 7 && nx[2] <= 7) ev.push({ type: "kandil", name: "Regaip Kandili" });
-  if (m === 9) ev.push({ type: "ramazan", name: `Ramazan, ${dd}e jour`, day: dd });
+  if (m === 9) ev.push({ type: "ramazan", name: "Ramazan", day: dd });
   if (m === 10 && dd <= 3) ev.push({ type: "bayram", name: `Ramazan Bayramı (${dd}. gün)` });
   if (m === 12 && dd >= 10 && dd <= 13) ev.push({ type: "bayram", name: `Kurban Bayramı (${dd - 9}. gün)` });
   if (m === 12 && dd === 9) ev.push({ type: "arife", name: "Kurban Bayramı Arifesi" });
@@ -115,6 +115,8 @@ const eventsOf = (iso) => {
   if (m === 1 && dd === 10) ev.push({ type: "asure", name: "Aşure Günü" });
   return ev;
 };
+// Nom affiché : « Ramazan 2/29 » (jour / nombre de jours, jusqu'à la veille du Bayram dans le calendrier de la page).
+const evLabel = (e, iso) => e.type === "ramazan" ? `${evName(e.name)} ${e.day}/${monthDays(iso).length}` : evName(e.name);
 
 // ------------------------------------------------------------------ lune
 const moonPhase = (ms = Date.now()) => {
@@ -167,7 +169,7 @@ function renderHeader() {
     if (e.type === "kandil") items.push(["kandil", `✦ ${t("Ce soir : {name}", { name: evName(e.name) })}`]);
     else if (e.type === "bayram") items.push(["bayram", `☪ ${evName(e.name)} · ${t("Bayramınız mübarek olsun")}`]);
     else if (e.type === "arife") items.push(["bayram", `☪ ${evName(e.name)}`]);
-    else if (e.type === "ramazan") items.push(["ramazan", `☾ ${evName(e.name)} · ${t("Hayırlı Ramazanlar")}`]);
+    else if (e.type === "ramazan") items.push(["ramazan", `☾ ${evLabel(e, iso)} · ${t("Hayırlı Ramazanlar")}`]);
     else items.push(["info", `✧ ${evName(e.name)}`]);
   }
   const next = upcomingCache.find((u) => u.i > 0);
@@ -595,7 +597,7 @@ function renderCalendar() {
       types.includes("kandil") ? "kandil" : "", types.includes("bayram") ? "bayram" : "", types.includes("arife") ? "arife" : "",
       types.includes("ramazan") ? "ramazan" : "", d.iso < today ? "past" : ""].filter(Boolean).join(" ");
     const title = [capFirst(dateFr(d.iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" })),
-      ...ev.filter((e) => e.type !== "ramazan" || e.day === 1).map((e) => e.type === "kandil" ? t("{name} (le soir)", { name: evName(e.name) }) : evName(e.name))].join(" · ");
+      ...ev.filter((e) => e.type !== "ramazan" || e.day === 1).map((e) => e.type === "kandil" ? t("{name} (le soir)", { name: evName(e.name) }) : evLabel(e, d.iso))].join(" · ");
     const mark = types.includes("kandil") ? "✦" : types.includes("bayram") ? "☪" : "";
     cells.push(`<div class="${cls}" role="gridcell" title="${title}">
       <span class="hc-h">${d.h[2]}</span><span class="hc-g">${dateFr(d.iso, { day: "numeric", month: LOCALE.startsWith("ar") ? "numeric" : "short" })}</span>
