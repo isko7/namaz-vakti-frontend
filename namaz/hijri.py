@@ -70,7 +70,7 @@ def events_for(days):
         if day["date"].weekday() == 3 and nxt and nxt[1] == 7 and nxt[2] <= 7:
             ev.append({"type": "kandil", "name": "Regaip Kandili"})
         if m == 9:
-            ev.append({"type": "ramazan", "name": f"Ramazan, {d}e jour", "day": d})
+            ev.append({"type": "ramazan", "name": "Ramazan", "day": d})
         if m == 10 and d <= 3:
             ev.append({"type": "bayram", "name": f"Ramazan Bayramı ({d}. gün)"})
         if m == 12 and 10 <= d <= 13:

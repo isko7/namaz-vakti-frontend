@@ -15,7 +15,7 @@
       {% set ramazan = (d.events or []) | selectattr('type', 'equalto', 'ramazan') | list %}
       <th scope="row" data-today="{{ t("aujourd'hui") }}" {% if d.hijri %}title="{{ d.hijri }}"{% endif %}><span class="wd">{{ d.weekday }}</span> {{ d.day }}
         {% for e in holy %}<span class="day-mark {{ e.type }}" title="{{ t("{name} (ce soir)", name=e.name | evname) if e.type == 'kandil' else e.name | evname }}">✦ <span class="day-mark-name">{{ e.name | evname }}</span></span>{% endfor %}
-        {% if ramazan and not holy %}<span class="day-mark ramazan" title="{{ ramazan[0].name | evname }}">☾ <span class="day-mark-name">{{ t("Ramazan") }}</span></span>{% endif %}</th>
+        {% if ramazan and not holy %}<span class="day-mark ramazan">☾ <span class="day-mark-name">{{ t("Ramazan") }}</span></span>{% endif %}</th>
       {% for key, prayer in [('fajr', 'İmsak'), ('sunrise', 'Güneş'), ('dhuhr', 'Öğle'), ('asr', 'İkindi'), ('maghrib', 'Akşam'), ('isha', 'Yatsı')] %}
         {% set name = t(prayer) %}
         {% set hm = d.times.get(key, '') %}
