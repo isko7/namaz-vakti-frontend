@@ -1,7 +1,7 @@
 // Page appareil : tout ce qui vit en temps réel (heure de Paris).
 //   - en-tête « ciel » : dégradé selon la hauteur du soleil, étoiles la nuit, arc du soleil entre les horaires,
 //     soleil ou lune qui avance, petite mosquée sur l'horizon ;
-//   - tuiles : heure actuelle et compte à rebours (prochain ezan, ou İftar / Sahur pendant le Ramazan) ;
+//   - tuiles : heure actuelle et compte à rebours (prochain ezan ou Güneş ; İftar / Sahur pendant le Ramazan) ;
 //   - date hégirienne + phase de la lune, jours saints du jour ;
 //   - Kıble : boussole réelle (direction de La Mecque, soleil en direct, heure de la Kıble ou prochaine date) ;
 //   - calendrier hégirien repliable + jours saints de l'année ;
@@ -198,16 +198,17 @@ function currentVakit(now) {
   for (const p of PRAYERS) { const t = at(iso, p); if (t && t <= now) cur = p; }
   return cur || (at(addDays(iso, -1), "isha") ? "isha" : null);
 }
-function nextEzan(now) {
-  for (const d of days) for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"]) {
+// Échéances du compte à rebours : les cinq ezans et le Güneş (lever du soleil).
+function nextTime(now) {
+  for (const d of days) for (const p of PRAYERS) {
     const t = at(d.date, p);
     if (t && t > now) return { iso: d.date, p, t, file: (d.files || {})[p] };
   }
   return null;
 }
-function prevEzan(now) {
+function prevTime(now) {
   let best = null;
-  for (const d of days) for (const p of ["fajr", "dhuhr", "asr", "maghrib", "isha"]) {
+  for (const d of days) for (const p of PRAYERS) {
     const t = at(d.date, p);
     if (t && t <= now && (!best || t > best)) best = t;
   }
@@ -262,10 +263,10 @@ function tickTiles() {
     sub = ramazanDay(tomorrow) === 1 ? t("Fin du 1er sahur") : t("Fin du sahur");
   }
   if (!mode) {
-    const n = nextEzan(now);
+    const n = nextTime(now);
     if (!n) { countdown.hidden = true; return; }
     target = n.t; label = `${NAMES[n.p]} · ${dayOf(n.iso).times[n.p]}`;
-    file = !!n.file; sub = file ? `♪ ${n.file}` : t("Prochain ezan");
+    file = !!n.file; sub = file ? `♪ ${n.file}` : n.p === "sunrise" ? t("Lever du soleil") : t("Prochain ezan");
   }
   const left = target - now;
   if (cdLabel.textContent !== label) cdLabel.textContent = label;
@@ -277,10 +278,10 @@ function tickTiles() {
   cdClock.classList.toggle("urgent", urgent);                                // chiffres et contour changent de couleur
   cdClock.classList.toggle("soon", soon);
   if (ring) {
-    // Début de la période : ezan précédent ; pendant le Ramazan, imsak (jeûne) ou iftar (nuit jusqu'au sahur).
+    // Début de la période : ezan précédent ou Güneş ; pendant le Ramazan, imsak (jeûne) ou iftar (nuit jusqu'au sahur).
     let start = mode === "iftar" ? fajr
       : mode === "sahur" ? (maghrib && now >= maghrib ? maghrib : at(addDays(iso, -1), "maghrib"))
-      : prevEzan(now);
+      : prevTime(now);
     if (!start || start >= target) start = target - 2 * 3600;
     ring.classList.toggle("urgent", urgent);
     ring.classList.toggle("soon", soon);
