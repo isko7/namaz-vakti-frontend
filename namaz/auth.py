@@ -9,7 +9,7 @@ from flask.sessions import SecureCookieSessionInterface
 from itsdangerous import BadSignature
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import db
+from . import db, standby
 from .i18n import t
 
 MAX_FAILED_LOGINS = 5
@@ -159,12 +159,14 @@ def is_admin():
 
 def accessible_devices():
     if is_admin():
-        return db.query("SELECT * FROM devices ORDER BY name")
-    return db.query(
-        """SELECT d.* FROM devices d JOIN user_devices ud ON ud.device_id = d.id
-           WHERE ud.user_id = %s ORDER BY d.name""",
-        (g.user["id"],),
-    )
+        devices = db.query("SELECT * FROM devices ORDER BY name")
+    else:
+        devices = db.query(
+            """SELECT d.* FROM devices d JOIN user_devices ud ON ud.device_id = d.id
+               WHERE ud.user_id = %s ORDER BY d.name""",
+            (g.user["id"],),
+        )
+    return [standby.freshen(d) for d in devices]
 
 
 def device_or_403(device_id):
@@ -172,16 +174,13 @@ def device_or_403(device_id):
     device = db.query("SELECT * FROM devices WHERE id = %s", (device_id,), one=True)
     if device is None:
         abort(404)
-    if is_admin():
-        return device
-    allowed = db.query(
+    if not is_admin() and not db.query(
         "SELECT 1 FROM user_devices WHERE user_id = %s AND device_id = %s",
         (g.user["id"], device_id),
         one=True,
-    )
-    if not allowed:
+    ):
         abort(403)
-    return device
+    return standby.freshen(device)
 
 
 def active_admin_count(excluding_user_id=None):

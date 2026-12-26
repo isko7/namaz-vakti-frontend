@@ -34,7 +34,7 @@
   <div class="stat">
     <div class="stat-label">{{ t("Agent") }}</div>
     <div class="stat-value">{{ st.report.agent_version or '—' }}</div>
-    <div class="stat-sub">{% if is_admin() and st.report.ip %}IP {{ st.report.ip }}{% endif %}</div>
+    <div class="stat-sub">{% if st.ip %}IP {{ st.ip }}{% endif %}</div>
   </div>
 </div>
 {% if st.power and st.power.under_voltage %}<p class="flash error">⚠ {{ t("La Raspi manque de courant ({state}) : le son peut grésiller et la Raspi devenir instable. Utilise une alimentation suffisante (officielle 5,1 V) et branche le haut-parleur sur un chargeur USB séparé plutôt que sur la Raspi.", state=t(st.power.text)) }}</p>{% endif %}

@@ -360,7 +360,17 @@
   }
   btn.addEventListener("click", refresh);
   sel.addEventListener("change", refresh);
-  auto.addEventListener("change", () => { clearInterval(timer); if (auto.checked) { refresh(); timer = setInterval(refresh, 15000); } });
+  // Chaque appel réveille la base : pause si la page est cachée, arrêt au bout de 10 min (case décochée).
+  auto.addEventListener("change", () => {
+    clearInterval(timer);
+    if (!auto.checked) return;
+    let left = 40;
+    refresh();
+    timer = setInterval(() => {
+      if (document.hidden) return;
+      if (left-- > 0) refresh(); else { auto.checked = false; clearInterval(timer); }
+    }, 15000);
+  });
   toBottom();
 })();
 </script>

@@ -33,7 +33,8 @@ app.teardown_appcontext(db.close_db)
 @app.before_request
 def before_request():
     i18n.load_language()
-    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "set_language"):
+    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "set_language",
+                                                          "web.device_status_fragment"):   # vérifie l'accès elle-même, si possible sans la base
         return
     auth.load_current_user()
     auth.check_csrf()
