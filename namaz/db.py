@@ -5,9 +5,11 @@ import os
 import re
 
 import psycopg
-from flask import g
+from flask import g, has_request_context, request
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+
+from . import standby
 
 
 def database_url():
@@ -29,6 +31,8 @@ def get_db():
     global _schema_checked
     if "db" not in g:
         g.db = connect()
+        if has_request_context():   # journal Vercel : ce qui réveille la base (voir standby.py)
+            print(f"Base ouverte : {request.method} {request.path}", flush=True)
         if not _schema_checked:
             # Une fois par instance (démarrage à froid) : si schema.sql a changé, il est appliqué
             # (il est idempotent). Les nouvelles colonnes s'ajoutent donc sans relancer init-db.
@@ -48,20 +52,32 @@ def close_db(exc=None):
             db.rollback()
     finally:
         db.close()
+        if g.pop("wrote", False):   # après le commit : les Raspis repassent par la base pour voir ce qui a changé
+            standby.changed()
+
+
+WRITES = re.compile(r"\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
+
+
+def _run(cur, sql, params, silent=False):
+    cur.execute(sql, params)
+    if cur.rowcount and not silent and WRITES.match(sql):
+        g.wrote = True
 
 
 def query(sql, params=(), one=False):
     with get_db().cursor() as cur:
-        cur.execute(sql, params)
+        _run(cur, sql, params)
         if cur.description is None:
             return None
         rows = cur.fetchall()
     return (rows[0] if rows else None) if one else rows
 
 
-def execute(sql, params=()):
+def execute(sql, params=(), silent=False):
+    """silent=True : écriture que ni les autres Raspis ni les pages ne doivent relire (suivi d'une synchro)."""
     with get_db().cursor() as cur:
-        cur.execute(sql, params)
+        _run(cur, sql, params, silent)
         return cur.rowcount
 
 

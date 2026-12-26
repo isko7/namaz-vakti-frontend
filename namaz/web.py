@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest
+from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest, standby
 from .api import hash_token
 from .auth import admin_required, login_required
 from .i18n import known, t
@@ -49,17 +49,21 @@ def power_state(throttled):
     return {"level": level, "text": text, "under_voltage": bool(bits & 0x10001), "raw": f"0x{bits:x}"}
 
 
-def device_status(device):
-    """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu de la Raspi."""
+def device_status(device, current_hash=None, admin=None):
+    """État affiché sur le tableau de bord, calculé à partir du dernier compte-rendu de la Raspi.
+    current_hash et admin : à donner s'ils sont déjà connus (bloc « État » affiché sans ouvrir la base)."""
     now = datetime.now(timezone.utc)
     last = device["last_seen_at"]
-    online = bool(last and now - last < timedelta(seconds=3 * manifest.poll_interval() + 30))
+    # Hors ligne après 3 passages manqués ; un de plus, car seul un passage sur deux est noté (standby.note).
+    online = bool(last and now - last < timedelta(seconds=4 * manifest.poll_interval() + 30))
     report = device["last_report"] or {}
-    current_hash = manifest.manifest_hash(manifest.build(device))
+    current_hash = current_hash or manifest.manifest_hash(manifest.build(device))
     return {
         "online": online,
         "never_seen": last is None,
         "synced": report.get("manifest_hash") == current_hash,
+        "manifest_hash": current_hash,
+        "ip": report.get("ip") if (auth.is_admin() if admin is None else admin) else None,
         "report": report,
         "status": report.get("status") or {},
         "power": power_state((report.get("status") or {}).get("throttled")),
@@ -280,11 +284,23 @@ def device_detail(device_id):
 
 
 @bp.get("/devices/<int:device_id>/status")
-@login_required
 def device_status_fragment(device_id):
-    """Bloc « État » seul, rechargé toutes les 20 s par la page (sans recharger la page entière)."""
+    """Bloc « État » seul, rechargé toutes les 20 s par la page (sans recharger la page entière). Tant que rien n'a changé, il
+    vient de la mémoire partagée : une page laissée ouverte n'empêche pas la base de dormir (voir standby.py)."""
+    seen = standby.watched(device_id)
+    if seen is None:
+        auth.load_current_user()
+        return _device_status_from_db(device_id)
+    device, manifest_hash, admin = seen
+    return render_template("_device_status.html", device=device, st=device_status(device, manifest_hash, admin))
+
+
+@login_required
+def _device_status_from_db(device_id):
     device = auth.device_or_403(device_id)
-    return render_template("_device_status.html", device=device, st=device_status(device))
+    st = device_status(device)
+    standby.watch(device, st["manifest_hash"], auth.is_admin())
+    return render_template("_device_status.html", device=device, st=st)
 
 
 def ezan_list(files, playlists):
@@ -385,15 +401,14 @@ def device_schedule(device_id):
 @admin_required
 def device_logs(device_id):
     """Dernières lignes de log reçues de la Raspi (bouton « Rafraîchir » de la page appareil)."""
-    auth.device_or_403(device_id)
+    device = auth.device_or_403(device_id)
     try:
         n = max(10, min(int(request.args.get("n", 200)), 1000))
     except ValueError:
         n = 200
-    row = db.query("SELECT log_lines, last_seen_at FROM devices WHERE id = %s", (device_id,), one=True)
-    lines = (row["log_lines"] or [])[-n:]
-    last = row["last_seen_at"]
-    return jsonify(lines=lines, total=len(row["log_lines"] or []),
+    lines = (device["log_lines"] or [])[-n:]
+    last = device["last_seen_at"]
+    return jsonify(lines=lines, total=len(device["log_lines"] or []),
                    last_seen=last.isoformat() if last else None,
                    fetched_at=datetime.now(timezone.utc).isoformat())
 
@@ -947,7 +962,7 @@ def cities_refresh():
 @admin_required
 def agent():
     release = db.query("SELECT * FROM agent_release WHERE id = 1", one=True)
-    devices = db.query("SELECT name, last_report FROM devices ORDER BY name")
+    devices = auth.accessible_devices()
     try:
         latest, latest_error = github.latest_agent(), None
     except github.GitHubError as e:

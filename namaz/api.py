@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, abort, jsonify, request
 
-from . import db, diyanet, manifest
+from . import db, diyanet, manifest, standby
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -22,15 +22,15 @@ def hash_token(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def authenticated_device():
+def sent_token_hash():
     header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         abort(401)
-    device = db.query(
-        "SELECT * FROM devices WHERE token_hash = %s AND NOT revoked",
-        (hash_token(header[7:].strip()),),
-        one=True,
-    )
+    return hash_token(header[7:].strip())
+
+
+def authenticated_device(token_hash):
+    device = db.query("SELECT * FROM devices WHERE token_hash = %s AND NOT revoked", (token_hash,), one=True)
     if device is None:
         abort(401)
     return device
@@ -54,13 +54,48 @@ def _valid_uuid(value):
         return None
 
 
+def read_report(body):
+    """(compte-rendu à garder, nouvelles lignes de journal, 30 dernières lignes d'un agent 2.0.0)."""
+    status = body.get("status") or {}
+    if not isinstance(status, dict):
+        status = {}
+    new_lines = status.pop("log_new", None)       # agent >= 2.0.1 : seulement les nouvelles lignes
+    old_tail = status.pop("log_tail", None)        # agent 2.0.0 : les 30 dernières lignes
+    new_lines, old_tail = ([str(line)[:MAX_LINE_CHARS] for line in value[-MAX_LOG_BATCH:]] if isinstance(value, list) else []
+                           for value in (new_lines, old_tail))
+    report = {
+        "status": status,
+        "agent_version": body.get("agent_version"),
+        "manifest_hash": body.get("manifest_hash"),
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "ip": request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip(),
+    }
+    if len(json.dumps(report, default=str)) > MAX_REPORT_BYTES:
+        report["status"] = {"error": "compte-rendu trop volumineux, ignoré"}
+    return report, new_lines, old_tail
+
+
+@bp.get("/health")
+def health():
+    """Le site répond (sans ouvrir la base). standby : la base peut dormir entre deux passages des Raspis."""
+    return jsonify(ok=True, standby=standby.ready())
+
+
 @bp.post("/device/sync")
 def device_sync():
     """Un seul appel par passage de la Raspi : elle envoie son compte-rendu et le hash de son manifeste,
-    le serveur répond « rien de neuf » ou le nouveau manifeste."""
-    device = authenticated_device()
-    body = _clean(request.get_json(silent=True) or {})
+    le serveur répond « rien de neuf » ou le nouveau manifeste.
 
+    Tant que rien n'a changé, la réponse vient de la mémoire partagée et la base continue de dormir (voir standby.py)."""
+    token_hash = sent_token_hash()
+    card = standby.read_card(token_hash)
+    body = _clean(request.get_json(silent=True) or {})
+    report, new_lines, old_tail = read_report(body)
+    if not body.get("acks") and not old_tail and standby.nothing_new(card, body.get("manifest_hash")) \
+            and standby.note(token_hash, card, report, new_lines, manifest.poll_interval()):
+        return jsonify(changed=False, manifest_hash=card["hash"], poll_interval=manifest.poll_interval())
+
+    device = authenticated_device(token_hash)
     for ack in body.get("acks") or []:
         cid = _valid_uuid(ack.get("id"))
         if not cid:
@@ -76,42 +111,28 @@ def device_sync():
         (device["id"],),
     )
 
-    status = body.get("status") or {}
-    if not isinstance(status, dict):
-        status = {}
-    new_lines = status.pop("log_new", None)       # agent >= 2.0.1 : seulement les nouvelles lignes
-    old_tail = status.pop("log_tail", None)        # agent 2.0.0 : les 30 dernières lignes
-    if isinstance(new_lines, list) and new_lines:
-        lines = [str(line)[:MAX_LINE_CHARS] for line in new_lines[-MAX_LOG_BATCH:]]
+    # Suivi de cette Raspi : « silent », rien de ce que lisent les autres ne change.
+    lines = standby.unsaved(card, device) + new_lines
+    if lines:
         db.execute(
             """UPDATE devices SET log_lines = (
                  SELECT COALESCE(jsonb_agg(x ORDER BY o), '[]') FROM (
                    SELECT x, o FROM jsonb_array_elements(log_lines || %s) WITH ORDINALITY AS t(x, o)
                    ORDER BY o DESC LIMIT %s) last)
                WHERE id = %s""",
-            (db.jsonb(lines), MAX_LOG_LINES, device["id"]),
+            (db.jsonb(lines), MAX_LOG_LINES, device["id"]), silent=True,
         )
-    elif isinstance(old_tail, list) and old_tail:
-        lines = [str(line)[:MAX_LINE_CHARS] for line in old_tail[-MAX_LOG_BATCH:]]
-        db.execute("UPDATE devices SET log_lines = %s WHERE id = %s", (db.jsonb(lines), device["id"]))
-
-    report = {
-        "status": status,
-        "agent_version": body.get("agent_version"),
-        "manifest_hash": body.get("manifest_hash"),
-        "received_at": datetime.now(timezone.utc).isoformat(),
-        "ip": request.headers.get("X-Forwarded-For", request.remote_addr or "").split(",")[0].strip(),
-    }
-    if len(json.dumps(report, default=str)) > MAX_REPORT_BYTES:
-        report["status"] = {"error": "compte-rendu trop volumineux, ignoré"}
+    elif old_tail:
+        db.execute("UPDATE devices SET log_lines = %s WHERE id = %s", (db.jsonb(old_tail), device["id"]), silent=True)
     db.execute(
         "UPDATE devices SET last_seen_at = now(), last_report = %s WHERE id = %s",
-        (db.jsonb(report), device["id"]),
+        (db.jsonb(report), device["id"]), silent=True,
     )
 
     current = manifest.build(device)
     current_hash = manifest.manifest_hash(current)
     db.commit()
+    standby.remember(token_hash, report, None if current["commands"] else current_hash)
 
     if body.get("manifest_hash") == current_hash:
         return jsonify(changed=False, manifest_hash=current_hash, poll_interval=current["poll_interval"])
