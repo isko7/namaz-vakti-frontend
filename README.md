@@ -22,7 +22,7 @@ Les droits sont vérifiés côté serveur à chaque action. « Rester connecté 
    | `SECRET_KEY` | chaîne aléatoire longue (`python -c "import secrets;print(secrets.token_urlsafe(48))"`) |
    | `CRON_SECRET` | chaîne aléatoire, que Vercel envoie au cron |
    | `DIYANET_EMAIL`, `DIYANET_PASSWORD` | identifiants awqatsalah (ceux de `config/diyanet.ini` sur OVH) |
-   | `POLL_INTERVAL` | optionnel, intervalle d'interrogation des Raspis en secondes (défaut 60) |
+   | `POLL_INTERVAL` | optionnel, intervalle d'interrogation des Raspis en secondes (défaut 60 ; pas moins de 30, voir « Base en veille ») |
 4. En local, avec la `DATABASE_URL` de Neon :
    ```bash
    pip install -r requirements.txt
@@ -122,6 +122,24 @@ Le bouton ✂ d'un fichier coupe son début, sa fin, ou les deux. La coupe se fa
 ```
 
 Une commande non exécutée expire au bout de 24 h.
+
+## Base en veille
+
+L'offre gratuite de Neon donne [100 heures de calcul (CU-h) par mois](https://neon.com/docs/introduction/free-plan). La base s'endort après 5 minutes sans requête ; une fois le quota épuisé, elle est coupée jusqu'au mois suivant. Avec un passage par minute et par Raspi, elle ne dormirait jamais, soit environ 180 CU-h par mois.
+
+Un passage sans nouveauté est donc traité avec la mémoire partagée de Vercel ([Runtime Cache](https://vercel.com/docs/runtime-cache), paquet `vercel-cache`), sans ouvrir la base. Tout est dans `namaz/standby.py` :
+
+- **Nouveautés** : chaque écriture en base change un numéro de version. Au passage suivant, les Raspis repassent par la base et reçoivent la nouveauté, en une minute au plus.
+- **Dernier contact et journal** : gardés en mémoire et affichés tout de suite sur le site, puis rangés en base toutes les 3 h (0 h, 3 h, 6 h… UTC), par toutes les Raspis en même temps.
+- **Page laissée ouverte** : son bloc « État » se met à jour sans ouvrir la base. Le rafraîchissement automatique du journal, lui, l'ouvre : il s'arrête au bout de 10 minutes.
+- **Mémoire absente, vide ou en panne** : la base répond, rien n'est bloqué.
+
+Avec 3 Raspis, compte environ 6 CU-h par mois, plus les visites du site. Côté Vercel : environ 260 000 lectures et 67 000 écritures en mémoire par mois, pour 1 million et 200 000 gratuites. Il y a donc de la place pour 8 Raspis, ou pour un intervalle de 30 s.
+
+À savoir :
+- Une modification faite sans passer par le site (console Neon, `manage.py`, déploiement d'essai) n'arrive sur les Raspis qu'au prochain passage par la base, 3 h après au plus tard. Pour l'envoyer tout de suite, enregistre n'importe quel réglage sur le site.
+- Après une pause, la première page est un peu plus lente à s'ouvrir, le temps que la base se réveille.
+- `GET /api/health` répond `{"ok": true, "standby": true}` quand la mémoire fonctionne, sans ouvrir la base. Dans les journaux Vercel, chaque ligne « Base ouverte : … » indique la requête qui a ouvert la base.
 
 ## Développement local
 

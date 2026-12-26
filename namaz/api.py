@@ -126,7 +126,7 @@ def device_sync():
         db.execute("UPDATE devices SET log_lines = %s WHERE id = %s", (db.jsonb(old_tail), device["id"]), silent=True)
     db.execute(
         "UPDATE devices SET last_seen_at = now(), last_report = %s WHERE id = %s",
-        (db.jsonb(report), device["id"]), silent=True,
+        (db.jsonb({**report, "journal": standby.saved(card, device)}), device["id"]), silent=True,
     )
 
     current = manifest.build(device)

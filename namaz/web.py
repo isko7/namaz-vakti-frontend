@@ -10,7 +10,7 @@ from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_templat
                    send_from_directory, url_for)
 
 from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest, standby
-from .api import hash_token
+from .api import MAX_LOG_LINES, hash_token
 from .auth import admin_required, login_required
 from .i18n import known, t
 
@@ -559,7 +559,12 @@ def device_users(device_id):
 def device_token(device_id):
     device = auth.device_or_403(device_id)
     token = new_device_token()
-    db.execute("UPDATE devices SET token_hash = %s, revoked = FALSE WHERE id = %s", (hash_token(token), device_id))
+    # Dernier contact et journal en attente sont rangés sous l'ancien jeton (standby.py) : on les enregistre avec le nouveau.
+    db.execute(
+        """UPDATE devices SET token_hash = %s, revoked = FALSE, last_seen_at = %s, last_report = %s, log_lines = %s WHERE id = %s""",
+        (hash_token(token), device["last_seen_at"], db.jsonb(device["last_report"]),
+         db.jsonb((device["log_lines"] or [])[-MAX_LOG_LINES:]), device_id),
+    )
     db.audit("device_token_regenerated", device_id=device_id)
     return render_template("secret_once.html", kind="device", device_id=device_id, name=device["name"],
                            secret=token, server_url=request.url_root.rstrip("/"))

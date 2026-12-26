@@ -28,7 +28,7 @@ except ImportError:                                       # en local, sans verce
 
 CODE = (os.environ.get("VERCEL_DEPLOYMENT_ID") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev")[:40]
 WINDOW = 3 * 3600          # s : passage par la base à heure fixe (UTC), minuit compris : la date change le manifeste
-KEEP = 7 * 86400           # s : durée de vie d'une fiche (dernier contact d'une Raspi éteinte)
+KEEP = 30 * 86400          # s : durée de vie d'une fiche (dernier contact et dernières lignes de journal d'une Raspi éteinte)
 MAX_PENDING_LINES = 200    # lignes de journal gardées en mémoire ; au-delà, elles partent en base
 MAX_WATCHED = 4            # appareils suivis en direct par une même session
 TIMEOUT = 2.0              # s : au-delà, on se passe de la mémoire
@@ -87,18 +87,26 @@ def _stamp():
     """Version de la base + code déployé. Lue une fois, AVANT la base : si un réglage change pendant la requête, ce qu'elle note
     est déjà périmé, jamais faux. None sans mémoire."""
     if "stamp" not in g:
-        version = _get(_key("version")) or (changed() if _memory() is not None else None)
+        version = None if _owed else _get(_key("version"))
+        version = version or (changed(tries=1) if _memory() is not None else None)
         g.stamp = f"{version}:{CODE}" if version else None
     return g.stamp
 
 
-def changed():
+_owed = False   # la dernière nouvelle version n'a pas pu être écrite : à refaire dès que la mémoire répond
+
+
+def changed(tries=2):
     """La base vient d'être modifiée : nouvelle version, toutes les fiches sont périmées. Retourne la version, ou None."""
+    global _owed
     version = secrets.token_hex(8)
-    for _ in range(2):              # second essai après une panne : sans nouvelle version, les Raspis attendraient l'heure fixe
+    for i in range(tries):
+        if i:
+            g.pop("memory", None)   # nouvel essai malgré une panne pendant cette requête
         if _set(_key("version"), version):
+            _owed = False
             return version
-        g.pop("memory", None)
+    _owed = True
     return None
 
 
@@ -140,15 +148,23 @@ def note(token_hash, card, report, lines, poll):
 
 
 def unsaved(card, device):
-    """Lignes de journal de la fiche pas encore en base (aucune si la base a un passage plus récent)."""
-    return card["log"] if card and (device["last_seen_at"] is None or _seen(card) > device["last_seen_at"]) else []
+    """Lignes de journal de la fiche pas encore en base. Le compte-rendu en base dit quelle fiche y est déjà, et jusqu'à quelle
+    ligne : après une panne de la mémoire, rien n'est perdu ni recopié deux fois."""
+    saved_id, count = (device["last_report"] or {}).get("journal") or (None, 0)
+    return card["log"][count if card["id"] == saved_id else 0:] if card else []
+
+
+def saved(card, device):
+    """Repère à enregistrer en base avec ces lignes (voir unsaved)."""
+    return [card["id"], len(card["log"])] if card else (device["last_report"] or {}).get("journal")
 
 
 def remember(token_hash, report, manifest_hash):
     """Après un passage par la base (compte-rendu et journal y sont) : fiche à neuf.
     manifest_hash=None (commande en attente) : le prochain passage se fera aussi par la base."""
     if _stamp():
-        _set(_key(f"raspi:{token_hash}"), {"stamp": _stamp(), "until": _next_window(), "hash": manifest_hash, "report": report, "log": []})
+        _set(_key(f"raspi:{token_hash}"), {"id": secrets.token_hex(4), "stamp": _stamp(), "until": _next_window(),
+                                           "hash": manifest_hash, "report": report, "log": []})
 
 
 # --------------------------------------------------------------------------- pages du site
@@ -156,8 +172,8 @@ def remember(token_hash, report, manifest_hash):
 def freshen(device):
     """Complète une ligne de `devices` avec les passages de la Raspi pas encore rangés en base."""
     card = _get(_key(f"raspi:{device['token_hash']}"))
+    device["log_lines"] = (device["log_lines"] or []) + unsaved(card, device)
     if card and (device["last_seen_at"] is None or _seen(card) > device["last_seen_at"]):
-        device["log_lines"] = (device["log_lines"] or []) + unsaved(card, device)
         device["last_seen_at"], device["last_report"] = _seen(card), card["report"]
     return device
 
