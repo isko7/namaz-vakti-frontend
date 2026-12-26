@@ -13,6 +13,7 @@ sans ouvrir la base :
 
 Au moindre doute (mémoire absente ou en panne, fiche perdue, autre version, commande en attente…), on passe par la base."""
 import hashlib
+import logging
 import os
 import secrets
 import time
@@ -25,6 +26,7 @@ try:
     from vercel.cache.runtime_cache import resolve_cache
 except ImportError:                                       # en local, sans vercel-cache : toujours la base
     resolve_cache = None
+logging.getLogger("httpx2").setLevel(logging.WARNING)     # sinon une ligne par accès à la mémoire dans les journaux Vercel
 
 CODE = (os.environ.get("VERCEL_DEPLOYMENT_ID") or os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev")[:40]
 WINDOW = 3 * 3600          # s : passage par la base à heure fixe (UTC), minuit compris : la date change le manifeste
