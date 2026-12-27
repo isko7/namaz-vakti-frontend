@@ -14,7 +14,7 @@ Les droits sont vérifiés côté serveur à chaque action. « Rester connecté 
 
 1. Sur Vercel, crée un projet depuis ce dépôt (framework détecté : Flask, point d'entrée `app.py`).
 2. Dans **Storage**, ajoute :
-   - **Neon Postgres**, qui crée `DATABASE_URL` (préférer l'URL *pooled*) ;
+   - **Neon Postgres**, qui crée `DATABASE_URL` (préférer l'URL *pooled*). Choisis la même région que le site : Francfort (`fra1`, réglée par `regions` dans `vercel.json`). Une page fait plusieurs requêtes à la base, donc la distance compte ;
    - **Blob**, qui crée `BLOB_READ_WRITE_TOKEN`.
 3. Dans **Settings → Environment Variables**, ajoute :
    | Variable | Valeur |
