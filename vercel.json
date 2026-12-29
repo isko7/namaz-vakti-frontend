@@ -1,6 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
+  "functions": { "app.py": { "includeFiles": "public/static/**" } },
+  "headers": [
+    {
+      "source": "/static/(.*)",
+      "has": [{ "type": "query", "key": "v" }],
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ],
   "schedules": {
     "prayer-times": {
       "schedule": "17 2 * * *",

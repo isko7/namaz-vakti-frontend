@@ -342,6 +342,12 @@ MESSAGES = {
     "Accès refusé.": ("Erişim engellendi.", "Access denied.", "Acceso denegado.", "Zugriff verweigert.", "تم رفض الوصول."),
     "Page introuvable.": ("Sayfa bulunamadı.", "Page not found.", "Página no encontrada.", "Seite nicht gefunden.", "الصفحة غير موجودة."),
     "Retour": ("Geri dön", "Back", "Volver", "Zurück", "رجوع"),
+    "Pas de connexion : voici les dernières informations reçues. L'état des Raspis reviendra avec le réseau.": (
+        "Bağlantı yok: alınan son bilgiler gösteriliyor. Raspi'lerin durumu bağlantı gelince güncellenecek.",
+        "No connection: showing the last information received. The status of the Raspis will come back with the network.",
+        "Sin conexión: se muestra la última información recibida. El estado de las Raspis volverá con la red.",
+        "Keine Verbindung: Angezeigt werden die zuletzt empfangenen Daten. Der Status der Raspis kommt mit dem Netz zurück.",
+        "لا يوجد اتصال: تُعرض آخر المعلومات المستلمة. ستعود حالة أجهزة Raspi مع عودة الشبكة."),
     "Pas de connexion": ("Bağlantı yok", "No connection", "Sin conexión", "Keine Verbindung", "لا يوجد اتصال"),
     "Namaz Vakti n'est pas joignable pour le moment.": ("Namaz Vakti'ne şu anda ulaşılamıyor.", "Namaz Vakti cannot be reached right now.", "No se puede acceder a Namaz Vakti en este momento.", "Namaz Vakti ist im Moment nicht erreichbar.", "يتعذّر الوصول إلى Namaz Vakti حاليًا."),
     "Les Raspis continuent de jouer l'ezan à l'heure : elles gardent les horaires de la semaine.": (

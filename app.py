@@ -1,12 +1,14 @@
 """Point d'entrée Flask (détecté automatiquement par Vercel)."""
+import hashlib
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from flask import Flask, g, redirect, render_template, request, url_for
 
-from namaz import api, auth, db, i18n, web
+from namaz import api, auth, db, i18n, pages, web
 from namaz.i18n import t
 
 TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
@@ -36,6 +38,10 @@ def before_request():
     if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "set_language",
                                                           "web.device_status_fragment"):   # vérifie l'accès elle-même, si possible sans la base
         return
+    if request.endpoint in ("web.dashboard", "web.device_detail"):   # page gardée par le téléphone et toujours bonne : sans la base
+        resp = pages.still_good(web.local_now(), web.device_status)
+        if resp is not None:
+            return resp
     auth.load_current_user()
     auth.check_csrf()
 
@@ -45,7 +51,27 @@ def security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "DENY")
     resp.headers.setdefault("Referrer-Policy", "same-origin")
+    if resp.mimetype == "text/html":
+        resp.headers.setdefault("Cache-Control", "private, no-cache")
     return resp
+
+
+@lru_cache(maxsize=None)
+def file_version(filename):
+    """Empreinte d'un fichier de public/static, ajoutée à son adresse (« style.css?v=… ») : le navigateur peut le garder pour de bon,
+    l'adresse change avec le contenu. vercel.json règle l'en-tête et joint ces fichiers à la fonction, que Vercel en prive d'habitude ;
+    sans eux, version du déploiement."""
+    try:
+        with open(os.path.join(app.static_folder, filename), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()[:10]
+    except OSError:
+        return (os.environ.get("VERCEL_GIT_COMMIT_SHA") or "dev")[:10]
+
+
+@app.url_defaults
+def version_static_files(endpoint, values):
+    if endpoint == "static" and "filename" in values:
+        values.setdefault("v", file_version(values["filename"]))
 
 
 @app.context_processor
@@ -113,7 +139,8 @@ def favicon():
 @app.get("/manifest.webmanifest")
 def web_manifest():
     """Fiche de l'appli : nom, icônes, couleurs, ouverture en plein écran depuis l'écran d'accueil."""
-    icon = lambda f, size, purpose: {"src": url_for("static", filename=f), "sizes": size, "type": "image/png", "purpose": purpose}
+    # Icônes sans version dans l'adresse : une adresse qui change ferait réinstaller l'appli par Android.
+    icon = lambda f, size, purpose: {"src": f"{app.static_url_path}/{f}", "sizes": size, "type": "image/png", "purpose": purpose}
     data = {
         "id": "/",
         "name": "Namaz Vakti",

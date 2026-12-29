@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="{{ lang_code() }}" dir="{{ lang_dir() }}" data-tz="{{ config.get('DISPLAY_TIMEZONE', 'Europe/Paris') }}">
+<html lang="{{ lang_code() }}" dir="{{ lang_dir() }}" data-tz="{{ config.get('DISPLAY_TIMEZONE', 'Europe/Paris') }}"{% if page_version %} data-version="{{ page_version }}"{% endif %}>
+{# data-version : page que le téléphone garde pour l'ouvrir plus vite (namaz/pages.py, sw.js). Les commentaires <!--live:…--> et
+   <!--flash--> servent au service worker : blocs « en direct », et messages à ne montrer qu'une fois. #}
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -104,11 +106,12 @@
 <div class="nav-backdrop" id="nav-backdrop" hidden></div>
 {% block hero %}{% endblock %}
 <main>
-  {% with messages = get_flashed_messages(with_categories=true) %}
+  <!--flash-->{% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
-  {% endwith %}
+  {% endwith %}<!--/flash-->
+  {% if page_version %}<p class="flash error" id="offline-note" role="status" hidden>{{ t("Pas de connexion : voici les dernières informations reçues. L'état des Raspis reviendra avec le réseau.") }}</p>{% endif %}
   <div class="install-banner" id="install-banner" hidden>
-    <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="44" height="44">
+    <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="44" height="44" loading="lazy">
     <div class="install-text"><strong>{{ t("Namaz Vakti sur ton écran d'accueil") }}</strong>
       <span>{{ t("Ouvre-la comme une appli, en plein écran, sans passer par le navigateur.") }}</span></div>
     <div class="install-actions">

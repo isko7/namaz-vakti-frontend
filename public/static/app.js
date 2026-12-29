@@ -51,6 +51,7 @@
     document.cookie = `lang=${item.dataset.lang}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     btn.firstElementChild.textContent = item.dataset.lang.toUpperCase();
     document.documentElement.classList.add("switching");
+    navigator.serviceWorker?.controller?.postMessage("forget");   // les pages gardées sont dans l'ancienne langue
     // Même page, même position. Une page issue d'un formulaire est rouverte par son adresse, jamais renvoyée.
     if (list.dataset.get === "1") location.reload(); else location.assign(location.pathname + location.search);
   }));
@@ -113,6 +114,15 @@
     tables.forEach((table) => {
       table.querySelectorAll(".today, .current, .next").forEach((el) => el.classList.remove("today", "current", "next"));
       const rows = [...table.querySelectorAll("tr[data-date]")];
+      // Page restée ouverte ou gardée sur le téléphone : jours finis masqués, créneaux passés plus modifiables (comme le fait le serveur).
+      rows.forEach((r) => { r.hidden = r.dataset.date < now.date; });
+      table.querySelectorAll(".slot-btn").forEach((btn) => {
+        const cell = btn.closest("td");
+        if (`${btn.dataset.date} ${cell.dataset.time}` > `${now.date} ${now.hm}`) return;
+        btn.querySelectorAll(".slot-special, .slot-add, .slot-label:not(.chosen)").forEach((n) => n.remove());
+        cell.classList.add("past");
+        btn.replaceWith(...btn.children);
+      });
       const idx = rows.findIndex((r) => r.dataset.date === now.date);
       const status = table.closest(".table-wrap")?.previousElementSibling;
       if (idx < 0) { if (status) status.textContent = ""; return; }
@@ -362,4 +372,64 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
       if (t) { select(t); list.closest("section").scrollIntoView({ block: "start" }); }
     });
   });
+})();
+
+// ---------------------------------------------------------------- page gardée sur le téléphone : affichée tout de suite, puis vérifiée (voir sw.js)
+(() => {
+  const root = document.documentElement, version = root.dataset.version;
+  if (!version || !("serviceWorker" in navigator)) return;
+  const note = document.getElementById("offline-note");
+  const sections = () => [...document.querySelectorAll("details")];
+
+  // La page vient d'être remplacée par une plus récente : mêmes sections ouvertes, même position.
+  try {
+    const before = JSON.parse(sessionStorage.getItem("replaced"));
+    sessionStorage.removeItem("replaced");
+    if (before && before.path === location.pathname && Date.now() - before.at < 10000) {
+      sections().forEach((d, i) => { if (before.open[i]) d.open = true; });
+      scrollTo(0, before.y);
+    }
+  } catch (e) { /* stockage indisponible */ }
+
+  // On ne remplace pas la page sous les doigts : appui tout juste fait (lien ou formulaire en route), fenêtre ou menu ouvert, saisie,
+  // écoute d'un MP3, boussole.
+  let tapped = 0;
+  for (const type of ["click", "submit"]) addEventListener(type, () => { tapped = Date.now(); }, true);
+  const busy = () => Date.now() - tapped < 8000 || document.querySelector("dialog[open], .topbar.open, .lang-list:not([hidden]), [data-on]")
+    || document.activeElement?.matches("input, select, textarea") || [...document.querySelectorAll("audio")].some((a) => !a.paused);
+  const replace = () => {
+    if (busy()) { setTimeout(replace, 1000); return; }
+    try {
+      sessionStorage.setItem("replaced", JSON.stringify({ path: location.pathname, at: Date.now(), y: scrollY, open: sections().map((d) => d.open) }));
+    } catch (e) { /* tant pis pour la position */ }
+    location.reload();
+  };
+
+  let last = Date.now(), timer = 0;
+  async function check() {
+    clearTimeout(timer);
+    last = Date.now();
+    let res = null, blocks = "";
+    try {
+      res = await fetch(location.pathname, { headers: { "X-Page-Version": version } });
+      blocks = await res.text();
+    } catch (e) { res = null; }
+    if (res && res.status === 204) { timer = setTimeout(check, 5000); return; }   // formulaire en route : la page suivante arrive
+    const down = !res || res.status >= 500;                        // pas de réseau, ou site en panne
+    note.hidden = !down;
+    if (down) {
+      root.dataset.kept = "";
+      timer = setTimeout(() => { if (!document.hidden) check(); }, 20000);
+    } else if (res.headers.has("X-Page-Live")) {                   // toujours la bonne : seul l'état des Raspis est à remettre à jour
+      const box = document.createElement("template");
+      box.innerHTML = blocks;
+      box.content.querySelectorAll("template[data-live]").forEach((b) => document.getElementById(b.dataset.live)?.replaceChildren(b.content));
+      delete root.dataset.kept;
+    } else replace();
+  }
+  const kept = () => "kept" in root.dataset;
+  if (kept()) check();
+  addEventListener("online", () => { if (kept()) check(); });
+  // Appli rouverte sans avoir été fermée : la page est toujours là, elle peut dater.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && (kept() || Date.now() - last > 600000)) check(); });
 })();

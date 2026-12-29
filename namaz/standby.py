@@ -7,7 +7,7 @@ La plupart de ces passages n'apportent rien de neuf. On y répond avec la mémoi
 sans ouvrir la base :
 - la « version » change après chaque écriture en base (voir db.close_db). Tant qu'elle est la même, ce qui a été noté reste vrai ;
 - chaque Raspi a une fiche : la version et le manifeste de son dernier passage par la base, son dernier compte-rendu et ses
-  lignes de journal pas encore rangées en base. Les pages du site la lisent aussi (freshen, watched) ;
+  lignes de journal pas encore rangées en base. Les pages du site la lisent aussi (freshen, watched, pages.py) ;
 - toutes les 3 heures, à heure fixe pour que toutes les Raspis réveillent la base en même temps, le passage se fait par la base,
   qui reçoit compte-rendu et journal.
 
@@ -71,12 +71,12 @@ def _get(key):
         return _down(e)
 
 
-def _set(key, value):
+def _set(key, value, ttl=KEEP):
     memory = _memory()
     if memory is None:
         return False
     try:
-        memory.set(key, value, {"ttl": KEEP})
+        memory.set(key, value, {"ttl": ttl})
         return True
     except Exception as e:  # noqa: BLE001
         _down(e)
@@ -171,6 +171,35 @@ def remember(token_hash, report, manifest_hash):
 
 # --------------------------------------------------------------------------- pages du site
 
+def stamp():
+    """Version de la base et du code pour cette requête, None sans mémoire partagée."""
+    return _stamp()
+
+
+def keep_page(name, note):
+    """Range la fiche d'une page (voir pages.py)."""
+    _set(_key(f"page:{name}"), note, ttl=86400)
+
+
+def read_page(name):
+    return _get(_key(f"page:{name}"))
+
+
+def pointer(device, manifest_hash):
+    """De quoi retrouver plus tard l'état d'une Raspi sans la base (voir glimpse)."""
+    return [_key(f"raspi:{device['token_hash']}"), manifest_hash, _next_window()]
+
+
+def glimpse(where):
+    """(dernier contact et compte-rendu, empreinte du manifeste attendu) d'une Raspi, ou None s'il faut la base. Le manifeste change
+    avec la date : passé l'heure du passage par la base, seule la fiche d'une Raspi qui l'a fait donne le bon."""
+    key, manifest_hash, until = where
+    card, now = _get(key), time.time()
+    if card and card["hash"] and card["stamp"] == _stamp() and now < card["until"]:
+        manifest_hash, until = card["hash"], card["until"]
+    return ({"last_seen_at": _seen(card), "last_report": card["report"]}, manifest_hash) if card and now < until else None
+
+
 def freshen(device):
     """Complète une ligne de `devices` avec les passages de la Raspi pas encore rangés en base."""
     card = _get(_key(f"raspi:{device['token_hash']}"))
@@ -180,19 +209,16 @@ def freshen(device):
     return device
 
 
-def watch(device, manifest_hash, admin):
+def watch(device_id, where, admin):
     """La session vient de prouver qu'elle peut voir cet appareil : ses prochains rafraîchissements du bloc « État » se passent de
     la base tant que la version ne change pas (droits retirés, compte désactivé, réglage… : tout la change)."""
     if _stamp():
-        others = [(k, v) for k, v in (session.get("live") or {}).items() if k != str(device["id"])]
-        ticket = [_stamp(), _next_window(), _key(f"raspi:{device['token_hash']}"), manifest_hash, bool(admin)]
-        session["live"] = dict(others[1 - MAX_WATCHED:] + [(str(device["id"]), ticket)])
+        others = [(k, v) for k, v in (session.get("live") or {}).items() if k != str(device_id)]
+        session["live"] = dict(others[1 - MAX_WATCHED:] + [(str(device_id), [_stamp(), where, bool(admin)])])
 
 
 def watched(device_id):
-    """(appareil, empreinte de son manifeste, admin ?) pour le bloc « État » sans ouvrir la base, ou None."""
-    stamp, ticket = _stamp(), (session.get("live") or {}).get(str(device_id))
-    if not stamp or not ticket or ticket[0] != stamp or time.time() >= ticket[1]:
-        return None
-    card = _get(ticket[2])
-    return ({"last_seen_at": _seen(card), "last_report": card["report"]}, ticket[3], ticket[4]) if card else None
+    """(état de la Raspi, empreinte de son manifeste, admin ?) pour le bloc « État » sans ouvrir la base, ou None."""
+    ticket = (session.get("live") or {}).get(str(device_id))
+    seen = glimpse(ticket[1]) if ticket and _stamp() and ticket[0] == _stamp() else None
+    return (*seen, ticket[2]) if seen else None
