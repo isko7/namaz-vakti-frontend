@@ -54,7 +54,7 @@ Sur la page d'un appareil :
   - **Vendredi** : 1 h avant l'Öğle.
   - **Soirs de Kandil** : 30 min avant le Yatsı (une seule salâ si le Kandil tombe un jeudi).
 
-  L'ezan reste à l'heure, et le calendrier affiche l'heure de la salâ. S'il y a plusieurs MP3, la Raspi en tire un au hasard. Les délais se règlent dans `SALAS` (`namaz/manifest.py`), sans mise à jour des Raspis. Nécessite l'agent Raspi 2.0.8 : les versions précédentes jouent la salâ à l'heure du Yatsı, juste avant l'ezan, et rien le vendredi.
+  L'ezan reste à l'heure, et le calendrier affiche l'heure de la salâ. S'il y a plusieurs MP3, la Raspi en tire un au hasard, sauf si une salâ est choisie pour ce créneau : dans le calendrier, la fenêtre du Yatsı ou de l'Öğle concerné permet de choisir la salâ, l'ezan ou les deux. La Raspi reçoit ce choix par sa liste de salâs, réduite au MP3 choisi quand vient son tour (`next_sala`) ; hors ligne entre deux salâs, elle garde donc le choix précédent. Les délais se règlent dans `SALAS` (`namaz/manifest.py`), sans mise à jour des Raspis. Nécessite l'agent Raspi 2.0.8 : les versions précédentes jouent la salâ à l'heure du Yatsı, juste avant l'ezan, et rien le vendredi.
 - Le **son d'iftar** a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
 
 Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/hero.js` (affichage), identiques.

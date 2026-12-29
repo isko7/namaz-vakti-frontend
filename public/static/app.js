@@ -117,8 +117,9 @@
       // Page restée ouverte ou gardée sur le téléphone : jours finis masqués, créneaux passés plus modifiables (comme le fait le serveur).
       rows.forEach((r) => { r.hidden = r.dataset.date < now.date; });
       table.querySelectorAll(".slot-btn").forEach((btn) => {
-        const cell = btn.closest("td");
-        if (`${btn.dataset.date} ${cell.dataset.time}` > `${now.date} ${now.hm}`) return;
+        const cell = btn.closest("td"), late = (hm) => `${btn.dataset.date} ${hm}` <= `${now.date} ${now.hm}`;
+        if (btn.dataset.salaTime && late(btn.dataset.salaTime)) delete btn.dataset.salaTime;   // salâ déjà jouée : plus rien à choisir
+        if (!late(cell.dataset.time)) return;
         btn.querySelectorAll(".slot-special, .slot-add, .slot-label:not(.chosen)").forEach((n) => n.remove());
         cell.classList.add("past");
         btn.replaceWith(...btn.children);
@@ -212,16 +213,19 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     const btn = e.target.closest(".play-btn");
     if (!btn || btn === toggle) return;
     e.preventDefault();
-    if (btn.classList.contains("from-select")) {
-      const opt = btn.closest("form").querySelector("select[name=audio_id]").selectedOptions[0];
-      if (opt) { btn.dataset.src = opt.dataset.url; btn.dataset.title = opt.textContent; }
-    }
     play(btn.dataset.src, btn.dataset.title);
   });
-  document.querySelectorAll("select[name=audio_id]").forEach((sel) => sel.addEventListener("change", () => {
-    const btn = sel.closest("form").querySelector(".play-btn.from-select");
-    if (btn) { btn.dataset.src = sel.selectedOptions[0]?.dataset.url || ""; sync(); }
-  }));
+  // ▶ à côté d'une liste (choix d'un créneau) : fait écouter le MP3 affiché ; rien à écouter pour « Au hasard ».
+  document.querySelectorAll(".slot-pick").forEach((pick) => {
+    const btn = pick.querySelector(".play-btn"), sel = pick.querySelector("select");
+    sel.addEventListener("change", () => {
+      const o = sel.selectedOptions[0];
+      btn.dataset.src = o?.dataset.url || "";
+      btn.dataset.title = o?.textContent || "";
+      btn.disabled = !btn.dataset.src;
+      sync();
+    });
+  });
 
   toggle.addEventListener("click", () => (audio.paused ? audio.play() : audio.pause()));
   document.getElementById("player-close").addEventListener("click", () => {
@@ -292,27 +296,32 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
   window.matchMedia("(min-width: 861px)").addEventListener("change", (m) => { if (m.matches) set(false); });
 })();
 
-// ---------------------------------------------------------------- choisir l'ezan d'un créneau (page appareil)
+// ---------------------------------------------------------------- choisir l'ezan d'un créneau, et la salâ jouée avant (page appareil)
 (() => {
   const dlg = document.getElementById("slot-dialog");
   if (!dlg) return;
   const form = dlg.querySelector("form");
   const sel = form.querySelector("select[name=audio_id]");
+  const sala = form.querySelector("select[name=sala_id]");
   const clear = document.getElementById("slot-clear");
   const CAT = { fajr: "sabah", maghrib: "aksam", dhuhr: "ezan", asr: "ezan", isha: "ezan" };
-  const syncPreview = () => {
-    const b = form.querySelector(".play-btn.from-select");
-    const o = sel.selectedOptions[0];
-    if (b && o) { b.dataset.src = o.dataset.url; b.dataset.title = o.textContent; }
-  };
+  const opened = {};   // MP3 affichés à l'ouverture de la fenêtre
   document.querySelectorAll(".slot-btn").forEach((btn) => btn.addEventListener("click", () => {
     form.date.value = btn.dataset.date;
     form.prayer.value = btn.dataset.prayer;
     document.getElementById("slot-title").textContent = btn.dataset.label;
-    const current = btn.dataset.audio;
-    document.getElementById("slot-sub").textContent = current
-      ? t("Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation.")
-      : t("Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.");
+    const current = btn.dataset.audio, salaTime = btn.dataset.salaTime;
+    document.getElementById("slot-sub").textContent = salaTime
+      ? t("Choisis la salâ, l'ezan ou les deux : ce que tu ne changes pas reste tel quel.")
+      : current
+        ? t("Un ezan est déjà choisi pour ce créneau. Tu peux le changer ou revenir à la rotation.")
+        : t("Choisis l'ezan à jouer à ce moment-là, à la place de celui prévu par la rotation.");
+    // Salâ prévue avant cet ezan : par défaut celle déjà choisie, sinon ce que la Raspi fera d'elle-même (valeur vide).
+    document.getElementById("slot-sala").hidden = !salaTime;
+    sala.disabled = !salaTime;
+    if (salaTime) document.getElementById("slot-sala-label").textContent = t("Salâ à {time}, avant l'ezan", { time: salaTime });
+    sala.value = btn.dataset.sala || "";
+    if (sala.selectedIndex < 0) sala.value = "";
     // Seuls les MP3 du type de l'horaire : Sabah pour l'İmsak, Akşam pour l'Akşam, Ezan sinon.
     const all = [...document.getElementById("slot-all").options];
     const mine = all.filter((o) => o.dataset.cat === CAT[btn.dataset.prayer]);
@@ -323,18 +332,25 @@ document.querySelectorAll(".pw-toggle").forEach((btn) => {
     if (plannedOpt && !current) plannedOpt.textContent = t("{name} — prévu", { name: plannedOpt.textContent });
     const empty = mine.length === 0;
     document.getElementById("slot-empty").hidden = !empty;
-    form.querySelector("button[type=submit]:not(#slot-clear)").disabled = empty;
+    form.querySelector("button[type=submit]:not(#slot-clear)").disabled = empty && !salaTime;
     const preferred = current || planned;
     if (preferred && mine.some((o) => o.value === preferred)) sel.value = preferred;
+    sel.disabled = false;
+    sel.required = !empty;
     clear.hidden = !current;
-    syncPreview();
+    clear.textContent = salaTime ? t("Retirer le choix de l'ezan") : t("Retirer le choix");
+    [opened.sala, opened.ezan] = [sala.value, sel.value];
+    [sala, sel].forEach((s) => s.dispatchEvent(new Event("change")));   // met à jour les boutons ▶
     dlg.showModal();
   }));
-  sel.addEventListener("change", syncPreview);
-  clear.addEventListener("click", () => { sel.required = false; sel.disabled = true; });  // audio_id absent = retirer
+  // Seul ce qui change est envoyé : choisir la salâ ne fige pas l'ezan prévu par la rotation, et l'inverse.
+  form.addEventListener("submit", () => {
+    const newSala = !sala.disabled && sala.value !== opened.sala;
+    sala.disabled = !newSala;
+    sel.disabled = newSala && sel.value === opened.ezan;
+  });
   document.getElementById("slot-cancel").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });       // clic sur le fond
-  dlg.addEventListener("close", () => { sel.disabled = false; sel.required = true; });
 })();
 
 

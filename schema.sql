@@ -143,3 +143,8 @@ CREATE TABLE IF NOT EXISTS schema_version (
     sha256      TEXT NOT NULL,
     applied_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- v11 : salâ choisie pour un créneau, avec ou sans ezan choisi (audio_id vide : l'ezan reste à tour de rôle).
+-- Sans REFERENCES, qui verrouillerait deux tables à la fois (voir db.init_schema) : un MP3 supprimé reste dans audio_files.
+ALTER TABLE device_schedule ADD COLUMN IF NOT EXISTS sala_id INTEGER;
+ALTER TABLE device_schedule ALTER COLUMN audio_id DROP NOT NULL;
