@@ -1,10 +1,8 @@
 """Interface web : tableau de bord, pilotage des appareils, administration."""
-import os
 import re
 import secrets
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
@@ -117,7 +115,7 @@ def cap(value):
 
 
 city_label = diyanet.city_label   # nom affiché d'une ville (« Châteaudun »), filtre « cityname »
-DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
+DISPLAY_TZ = manifest.DISPLAY_TZ
 
 
 def local_now():
@@ -266,12 +264,13 @@ def device_page(device):
         (device_id,),
     )
     city = db.query("SELECT id, name, display_name FROM cities WHERE id = %s", (device["city_id"],), one=True) if device["city_id"] else None
+    slots = manifest.scheduled_slots(device["id"], 0)
     ctx = dict(device=device, st=status, files=files, present=present, playlists=playlists,
                commands=commands, command_labels=COMMAND_LABELS, city=city,
                labels=manifest.CATEGORY_LABELS,
                pending_count=sum(1 for c in commands if c["status"] == "pending"),
                ezan_list=ezan_list(files, playlists),
-               schedule={f"{r['day'].isoformat()}|{r['prayer']}": r for r in manifest.scheduled_slots(device["id"], 0)},
+               schedule={f"{r['day'].isoformat()}|{r['prayer']}": r for r in slots if r["audio_id"]},
                now_local=now.strftime("%Y-%m-%d %H:%M"),
                week=week_times(device["city_id"]))
     ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
@@ -280,8 +279,7 @@ def device_page(device):
     # Horloge, compte à rebours, Ramazan, Kandil, arc du soleil, Kıble : calculés par hero.js et today.js.
     ctx["today"] = today_data(device["city_id"], ctx["plan"])
     ctx["salas"], ctx["salas_on"] = manifest.SALAS, manifest.salas_on(device["settings"])
-    ctx["sala_times"] = {f"{s['date']}|{s['prayer']}": s["time"] for s in manifest.salas_for(
-        [(date.fromisoformat(d["date"]), d["times"]) for d in ctx["week"]], device["settings"])}
+    ctx["sala_slots"] = sala_slots(ctx["week"], device["settings"], slots, [f["name"] for f in files if f["id"] in playlists["sala"]])
     if auth.is_admin():
         ctx["cities"] = db.query("SELECT * FROM cities ORDER BY name")
         ctx["users"] = db.query("SELECT id, username, role FROM users ORDER BY username")
@@ -327,6 +325,19 @@ def ezan_list(files, playlists):
     return out
 
 
+def sala_slots(week, settings, slots=(), active=()):
+    """Salâs de la semaine, par créneau (« AAAA-MM-JJ|prière ») : heure, MP3 choisi (audio_id, None sans choix) et nom de celui qui
+    sera joué quand on le connaît : le choisi, ou le seul actif. Sinon la Raspi en tire un au hasard."""
+    chosen = {f"{s['day'].isoformat()}|{s['prayer']}": s for s in slots if s["sala_id"]}
+    out = {}
+    for s in manifest.salas_for([(date.fromisoformat(d["date"]), d["times"]) for d in week], settings):
+        key = f"{s['date']}|{s['prayer']}"
+        pick = chosen.get(key) or {}
+        out[key] = {"time": s["time"], "audio_id": pick.get("sala_id"),
+                    "name": pick.get("sala_name") or (active[0] if len(active) == 1 else None)}
+    return out
+
+
 PRAYER_NAMES = {"fajr": "İmsak", "dhuhr": "Öğle", "asr": "İkindi", "maghrib": "Akşam", "isha": "Yatsı"}
 EZAN_CATEGORY = {"fajr": "sabah", "maghrib": "aksam", "dhuhr": "ezan", "asr": "ezan", "isha": "ezan"}
 
@@ -369,7 +380,8 @@ def rotation_turns(week, plan, playlists, today):
 @bp.post("/devices/<int:device_id>/schedule")
 @login_required
 def device_schedule(device_id):
-    """Choisit (ou retire) l'ezan joué à un créneau précis : un jour + une prière."""
+    """Choisit (ou retire) l'ezan joué à un créneau précis (un jour + une prière), et la salâ jouée avant quand il y en a une.
+    La page n'envoie que ce qui change : sala_id seul ne touche pas à l'ezan. clear, ou rien d'autre : l'ezan choisi est retiré."""
     device = auth.device_or_403(device_id)
     back = redirect(url_for("web.device_detail", device_id=device_id, _anchor="horaires"))
     prayer = request.form.get("prayer", "")
@@ -380,40 +392,63 @@ def device_schedule(device_id):
     if prayer not in manifest.SCHEDULABLE:
         abort(400)
     label = f"{t(WEEKDAYS[day.weekday()])} {day:%d/%m} · {t(PRAYER_NAMES[prayer])}"
-    audio_id = request.form.get("audio_id", "")
-    if not audio_id:
-        n = db.execute("DELETE FROM device_schedule WHERE device_id = %s AND day = %s AND prayer = %s",
-                       (device_id, day, prayer))
-        if n:
-            db.audit("schedule_removed", device_id=device_id, details={"date": day.isoformat(), "prayer": prayer})
-            flash(t("{slot} : retour à l'ezan prévu (rotation).", slot=label))
-        return back
-    audio = db.query("SELECT id, name, category FROM audio_files WHERE id = %s AND NOT deleted", (int(audio_id),), one=True) \
-        if audio_id.isdigit() else None
-    if audio is None:
-        abort(400)
-    if audio["category"] != EZAN_CATEGORY[prayer]:
-        flash(t("{slot} : choisis un MP3 de la catégorie {cat}.", slot=label, cat=manifest.CATEGORY_NAMES[EZAN_CATEGORY[prayer]]), "error")
-        return back
-    # Pas de programmation dans le passé (heure de Paris, horaire de la ville de l'appareil).
-    row = db.query("SELECT times FROM prayer_times WHERE city_id = %s AND day = %s",
-                   (device["city_id"], day), one=True) if device["city_id"] else None
-    slot_time = (row["times"] or {}).get(prayer) if row else None
-    if not slot_time:
-        flash(t("{slot} : horaire inconnu pour ce jour.", slot=label), "error")
-        return back
-    if f"{day.isoformat()} {slot_time}" <= local_now().strftime("%Y-%m-%d %H:%M"):
-        flash(t("{slot} : cet horaire est déjà passé.", slot=label), "error")
-        return back
-    db.execute(
-        """INSERT INTO device_schedule (device_id, day, prayer, audio_id, created_by) VALUES (%s, %s, %s, %s, %s)
-           ON CONFLICT (device_id, day, prayer) DO UPDATE SET audio_id = EXCLUDED.audio_id,
-             created_by = EXCLUDED.created_by, created_at = now()""",
-        (device_id, day, prayer, audio["id"], g.user["id"]),
-    )
-    db.audit("schedule_set", device_id=device_id,
-             details={"date": day.isoformat(), "prayer": prayer, "audio_id": audio["id"], "name": audio["name"]})
-    flash(t("{slot} à {time} : {name} sera joué. La Raspi le reçoit au prochain passage.", slot=label, time=slot_time, name=audio["name"]))
+    clear, sala_id = "clear" in request.form, request.form.get("sala_id")
+    audio_id = "" if clear else request.form.get("audio_id", "")
+
+    def playable(value, category, at, unknown):
+        """Le MP3 demandé ; None, avec un message, s'il ne peut pas être joué à cette heure (at, heure de Paris)."""
+        audio = db.query("SELECT id, name, category FROM audio_files WHERE id = %s AND NOT deleted", (int(value),), one=True) \
+            if value.isdigit() else None
+        if audio is None:
+            abort(400)
+        if audio["category"] != category:
+            problem = t("{slot} : choisis un MP3 de la catégorie {cat}.", slot=label, cat=manifest.CATEGORY_NAMES[category])
+        elif not at:
+            problem = unknown
+        elif f"{day.isoformat()} {at}" <= local_now().strftime("%Y-%m-%d %H:%M"):
+            problem = t("{slot} : cet horaire est déjà passé.", slot=label)
+        else:
+            return audio
+        flash(problem, "error")
+        return None
+
+    def save(column, audio):
+        """Enregistre le choix (audio=None : retiré). Faux s'il n'y avait rien à retirer."""
+        slot, what = (device_id, day, prayer), "schedule_sala" if column == "sala_id" else "schedule"
+        details = {"date": day.isoformat(), "prayer": prayer}
+        if audio:
+            db.execute(
+                f"""INSERT INTO device_schedule (device_id, day, prayer, {column}, created_by) VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (device_id, day, prayer) DO UPDATE SET {column} = EXCLUDED.{column},
+                      created_by = EXCLUDED.created_by, created_at = now()""",
+                (*slot, audio["id"], g.user["id"]),
+            )
+            db.audit(f"{what}_set", device_id=device_id, details={**details, "audio_id": audio["id"], "name": audio["name"]})
+            return True
+        if not db.execute(f"""UPDATE device_schedule SET {column} = NULL
+                              WHERE device_id = %s AND day = %s AND prayer = %s AND {column} IS NOT NULL""", slot):
+            return False
+        db.execute("""DELETE FROM device_schedule WHERE device_id = %s AND day = %s AND prayer = %s
+                      AND audio_id IS NULL AND sala_id IS NULL""", slot)
+        db.audit(f"{what}_removed", device_id=device_id, details=details)
+        return True
+
+    if sala_id:
+        sala = sala_slots(week_times(device["city_id"]), device["settings"]).get(f"{day.isoformat()}|{prayer}") or {}
+        audio = playable(sala_id, "sala", sala.get("time"), t("{slot} : pas de salâ prévue à ce créneau.", slot=label))
+        if audio and save("sala_id", audio):
+            flash(t("{slot} : salâ {name} à {time}. La Raspi la reçoit au prochain passage.", slot=label, time=sala["time"], name=audio["name"]))
+    elif sala_id is not None and save("sala_id", None):
+        flash(t("{slot} : choix de la salâ retiré.", slot=label))
+    if audio_id:
+        row = db.query("SELECT times FROM prayer_times WHERE city_id = %s AND day = %s",
+                       (device["city_id"], day), one=True) if device["city_id"] else None
+        at = (row["times"] or {}).get(prayer) if row else None
+        audio = playable(audio_id, EZAN_CATEGORY[prayer], at, t("{slot} : horaire inconnu pour ce jour.", slot=label))
+        if audio and save("audio_id", audio):
+            flash(t("{slot} à {time} : {name} sera joué. La Raspi le reçoit au prochain passage.", slot=label, time=at, name=audio["name"]))
+    elif (clear or sala_id is None) and save("audio_id", None):
+        flash(t("{slot} : retour à l'ezan prévu (rotation).", slot=label))
     return back
 
 
@@ -786,7 +821,8 @@ def _register_audio(category, name, url, pathname, sha256, size):
             if changed:
                 db.execute("UPDATE devices SET settings = %s WHERE id = %s", (db.jsonb(settings), d["id"]))
         # Les créneaux du calendrier qui avaient choisi l'ancien fichier gardent leur choix.
-        db.execute("UPDATE device_schedule SET audio_id = %s WHERE audio_id = %s", (row["id"], old["id"]))
+        column = "sala_id" if category == "sala" else "audio_id"
+        db.execute(f"UPDATE device_schedule SET {column} = %s WHERE {column} = %s", (row["id"], old["id"]))
         try:
             blob.delete([old["url"]])
         except Exception:  # noqa: BLE001 - suppression best effort

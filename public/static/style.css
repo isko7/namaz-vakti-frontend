@@ -227,7 +227,7 @@ ol.file-list li .muted { margin-inline-start:auto; }
 /* ------------------------------------------------------------ lecteur audio */
 .play-btn { width:30px; height:30px; padding:0; border-radius:50%; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center;
             background:var(--accent-soft); color:var(--accent); vertical-align:middle; }
-.play-btn:hover { background:var(--accent); color:var(--accent-text); }
+.play-btn:hover:not(:disabled) { background:var(--accent); color:var(--accent-text); }
 .play-btn svg { width:14px; height:14px; fill:currentColor; }
 .play-btn .i-pause, .play-btn.playing .i-play { display:none; }
 .play-btn.playing .i-pause { display:block; }
@@ -381,6 +381,7 @@ td.actions .icon-btn { width:30px; height:30px; margin-inline-end:8px; vertical-
 .day-mark.bayram, .day-mark.arife { color:var(--ok); }
 .day-mark.ramazan { color:var(--ramazan); }
 .slot-special { display:block; font-size:.62rem; color:var(--kandil); font-weight:600; white-space:nowrap; }
+.slot-label.sala { color:var(--kandil); }
 
 /* ------------------------------------------------------------ villes : coordonnées */
 details.geo-line { margin:0 0 10px; }

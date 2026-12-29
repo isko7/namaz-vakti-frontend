@@ -200,6 +200,15 @@ JS_MESSAGES = {
         "Elige el adhan que sonará a esa hora en lugar del previsto por la rotación.",
         "Wähle den Adhan, der zu dieser Zeit statt des in der Rotation vorgesehenen gespielt wird.",
         "اختر الأذان الذي سيُشغَّل في هذا الوقت بدلًا من المقرر في التناوب."),
+    "Choisis la salâ, l'ezan ou les deux : ce que tu ne changes pas reste tel quel.": (
+        "Salâyı, ezanı veya ikisini seçin: değiştirmedikleriniz olduğu gibi kalır.",
+        "Choose the salawat, the adhan or both: whatever you don't change stays as it is.",
+        "Elige el salawat, el adhan o ambos: lo que no cambies se queda como está.",
+        "Wähle Salawat, Adhan oder beides: Was du nicht änderst, bleibt, wie es ist.",
+        "اختر الصلوات على النبي أو الأذان أو كليهما: ما لا تغيّره يبقى كما هو."),
+    "Salâ à {time}, avant l'ezan": ("Salâ saat {time}, ezandan önce", "Salawat at {time}, before the adhan", "Salawat a las {time}, antes del adhan", "Salawat um {time}, vor dem Adhan", "الصلوات على النبي الساعة {time}، قبل الأذان"),
+    "Retirer le choix": ("Seçimi kaldır", "Remove the choice", "Quitar la elección", "Auswahl entfernen", "إزالة الاختيار"),
+    "Retirer le choix de l'ezan": ("Ezan seçimini kaldır", "Remove the adhan choice", "Quitar la elección del adhan", "Adhan-Auswahl entfernen", "إزالة اختيار الأذان"),
     "{name} — prévu": ("{name} — sıradaki", "{name} — planned", "{name} — previsto", "{name} — vorgesehen", "{name} — المقرر"),
     # Logs de la Raspi
     "Aucune ligne reçue pour l'instant.": ("Henüz satır alınmadı.", "No lines received yet.", "Aún no se ha recibido ninguna línea.", "Noch keine Zeilen empfangen.", "لم تُستلم أي أسطر بعد."),
@@ -402,6 +411,7 @@ MESSAGES = {
     "choisi pour ce créneau": ("bu vakit için seçilen", "chosen for this slot", "elegido para este horario", "für diese Zeit gewählt", "مختار لهذا الوقت"),
     "pas encore sur la Raspi": ("henüz Raspi'de değil", "not on the Raspi yet", "aún no está en la Raspi", "noch nicht auf dem Raspi", "ليس على جهاز Raspi بعد"),
     "Clique sur un horaire pour choisir l'ezan joué à ce moment-là.": ("O vakitte okunacak ezanı seçmek için bir saate tıklayın.", "Click a time to choose the adhan played at that moment.", "Haz clic en una hora para elegir el adhan que sonará en ese momento.", "Klicke auf eine Zeit, um den Adhan für diesen Moment zu wählen.", "انقر على وقت لاختيار الأذان الذي سيُشغَّل فيه."),
+    "Avec ☾, tu choisis aussi la salâ.": ("☾ işaretli vakitlerde salâyı da seçebilirsiniz.", "On times marked ☾, you can also choose the salawat.", "En las horas con ☾ también puedes elegir el salawat.", "Bei Zeiten mit ☾ kannst du auch die Salawat wählen.", "في الأوقات التي تحمل ☾ يمكنك أيضًا اختيار الصلوات على النبي."),
     "La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).": (
         "Raspi'de 2.0.3 yazılımı olmadığı sürece gösterilen sıra yaklaşıktır (bu sürüm sıradaki yerini bildirir).",
         "The rotation shown is approximate until the Raspi has agent 2.0.3 (which reports its position in the rotation).",
@@ -414,7 +424,7 @@ MESSAGES = {
         "Previsto por la rotación: {name} — haz clic para elegir otro adhan", "In der Rotation vorgesehen: {name} — klicken, um einen anderen Adhan zu wählen",
         "مقرر في التناوب: {name} — انقر لاختيار أذان آخر"),
     "Choisir l'ezan joué à {prayer} {time}": ("{prayer} {time} için ezan seç", "Choose the adhan played at {prayer} {time}", "Elegir el adhan de {prayer} {time}", "Adhan für {prayer} {time} wählen", "اختيار أذان {prayer} {time}"),
-    "Salâ à {time}, avant l'ezan": ("Salâ saat {time}, ezandan önce", "Salawat at {time}, before the adhan", "Salawat a las {time}, antes del adhan", "Salawat um {time}, vor dem Adhan", "الصلوات على النبي الساعة {time}، قبل الأذان"),
+    "Salâ choisie : {name}": ("Seçilen salâ: {name}", "Chosen salawat: {name}", "Salawat elegido: {name}", "Gewählte Salawat: {name}", "الصلوات على النبي المختارة: {name}"),
     "salâ": ("salâ", "salawat", "salawat", "Salawat", "صلوات"),
     "salâ avant l'ezan": ("ezandan önce salâ", "salawat before the adhan", "salawat antes del adhan", "Salawat vor dem Adhan", "الصلوات على النبي قبل الأذان"),
     "Seulement {n} jour(s) connu(s) : lance « Mettre à jour maintenant ».": (
@@ -429,10 +439,10 @@ MESSAGES = {
     "Aucun MP3 dans cette catégorie : ajoute-en depuis la bibliothèque MP3.": ("Bu kategoride MP3 yok: MP3 kitaplığından ekleyin.", "No MP3 in this category: add one from the MP3 library.", "No hay MP3 en esta categoría: añádelos desde la biblioteca MP3.", "Keine MP3 in dieser Kategorie: Füge welche in der MP3-Bibliothek hinzu.", "لا توجد ملفات MP3 في هذه الفئة: أضفها من مكتبة MP3."),
     "Ezan joué": ("Okunacak ezan", "Adhan to play", "Adhan que sonará", "Gespielter Adhan", "الأذان المُشغَّل"),
     "{name} — inactif sur cette Raspi": ("{name} — bu Raspi'de kapalı", "{name} — inactive on this Raspi", "{name} — inactivo en esta Raspi", "{name} — auf diesem Raspi inaktiv", "{name} — غير مفعّل على هذا الجهاز"),
+    "Au hasard": ("Rastgele", "Random", "Al azar", "Zufällig", "عشوائي"),
     "Écouter le MP3 choisi": ("Seçilen MP3'ü dinle", "Listen to the chosen MP3", "Escuchar el MP3 elegido", "Gewählte MP3 anhören", "الاستماع إلى ملف MP3 المختار"),
     "Écouter ici": ("Burada dinle", "Listen here", "Escuchar aquí", "Hier anhören", "استمع هنا"),
     "Appliquer": ("Uygula", "Apply", "Aplicar", "Übernehmen", "تطبيق"),
-    "Retirer le choix": ("Seçimi kaldır", "Remove the choice", "Quitar la elección", "Auswahl entfernen", "إزالة الاختيار"),
     "Annuler": ("Vazgeç", "Cancel", "Cancelar", "Abbrechen", "إلغاء"),
     "{slot} : retour à l'ezan prévu (rotation).": ("{slot}: dönüşümlü sıradaki ezana dönüldü.", "{slot}: back to the planned adhan (rotation).", "{slot}: vuelve el adhan previsto (rotación).", "{slot}: zurück zum vorgesehenen Adhan (Rotation).", "{slot}: العودة إلى الأذان المقرر (التناوب)."),
     "{slot} : choisis un MP3 de la catégorie {cat}.": ("{slot}: {cat} kategorisinden bir MP3 seçin.", "{slot}: choose an MP3 from the {cat} category.", "{slot}: elige un MP3 de la categoría {cat}.", "{slot}: Wähle eine MP3 aus der Kategorie {cat}.", "{slot}: اختر ملف MP3 من فئة {cat}."),
@@ -442,6 +452,12 @@ MESSAGES = {
         "{slot} {time}: {name} okunacak. Raspi bunu bir sonraki bağlantıda alır.", "{slot} at {time}: {name} will be played. The Raspi gets it at its next check-in.",
         "{slot} a las {time}: sonará {name}. La Raspi lo recibe en su próxima conexión.", "{slot} um {time} Uhr: {name} wird gespielt. Der Raspi erhält es bei der nächsten Verbindung.",
         "{slot} في {time}: سيُشغَّل {name}. يستلمه جهاز Raspi عند الاتصال القادم."),
+    "{slot} : salâ {name} à {time}. La Raspi la reçoit au prochain passage.": (
+        "{slot}: salâ {name}, saat {time}. Raspi bunu bir sonraki bağlantıda alır.", "{slot}: salawat {name} at {time}. The Raspi gets it at its next check-in.",
+        "{slot}: salawat {name} a las {time}. La Raspi lo recibe en su próxima conexión.", "{slot}: Salawat {name} um {time} Uhr. Der Raspi erhält sie bei der nächsten Verbindung.",
+        "{slot}: الصلوات على النبي {name} الساعة {time}. يستلمها جهاز Raspi عند الاتصال القادم."),
+    "{slot} : choix de la salâ retiré.": ("{slot}: salâ seçimi kaldırıldı.", "{slot}: salawat choice removed.", "{slot}: elección del salawat eliminada.", "{slot}: Salawat-Auswahl entfernt.", "{slot}: أُزيل اختيار الصلوات على النبي."),
+    "{slot} : pas de salâ prévue à ce créneau.": ("{slot}: bu vakitte salâ yok.", "{slot}: no salawat planned for this slot.", "{slot}: no hay salawat previsto a esa hora.", "{slot}: Für diese Zeit ist keine Salawat vorgesehen.", "{slot}: لا توجد صلوات على النبي مقررة في هذا الوقت."),
     # Kıble et calendrier hégirien
     "Kıble": ("Kıble", "Qibla", "Qibla", "Qibla", "القبلة"),
     "Boussole de la Kıble": ("Kıble pusulası", "Qibla compass", "Brújula de la Qibla", "Qibla-Kompass", "بوصلة القبلة"),
@@ -500,6 +516,10 @@ MESSAGES = {
     "Désactiver sur cette Raspi": ("Bu Raspi'de kapat", "Turn off for this Raspi", "Desactivar en esta Raspi", "Auf diesem Raspi deaktivieren", "تعطيل على هذا الجهاز"),
     "{name} actif sur cette Raspi": ("{name}: bu Raspi'de etkin", "{name} active on this Raspi", "{name} activo en esta Raspi", "{name} auf diesem Raspi aktiv", "{name} مفعّل على هذا الجهاز"),
     "Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.": ("Etkin dosyalar numara sırasına göre dönüşümlü çalınır.", "Active files are played in turn, in the numbered order.", "Los archivos activos suenan por turnos, en el orden numerado.", "Aktive Dateien werden der Reihe nach in der nummerierten Reihenfolge gespielt.", "تُشغَّل الملفات المفعّلة بالتناوب حسب الترتيب المرقّم."),
+    "Pour en choisir un, clique sur le Yatsı ou l'Öğle concerné dans le calendrier.": (
+        "Birini seçmek için takvimde ilgili Yatsı veya Öğle vaktine tıklayın.", "To choose one, click the relevant Isha or Dhuhr in the calendar.",
+        "Para elegir uno, haz clic en el Isha o el Dhuhr correspondiente del calendario.", "Um eine auszuwählen, klicke im Kalender auf das betreffende Ischa oder Dhuhr.",
+        "لاختيار ملف معيّن، انقر في التقويم على العشاء أو الظهر المعني."),
     "Un fichier actif est tiré au hasard.": ("Etkin dosyalardan biri rastgele seçilir.", "One active file is picked at random.", "Se elige al azar un archivo activo.", "Eine aktive Datei wird zufällig ausgewählt.", "يُختار ملف مفعّل عشوائيًا."),
     "Aucun actif : rien n'est lu après l'ezan.": ("Etkin dosya yok: ezandan sonra hiçbir şey okunmaz.", "None active: nothing is played after the adhan.", "Ninguno activo: no suena nada después del adhan.", "Keine aktiv: Nach dem Adhan wird nichts gespielt.", "لا شيء مفعّل: لا يُقرأ شيء بعد الأذان."),
     "Aucun actif : la Raspi garde ce qu'elle a déjà dans ce dossier.": ("Etkin dosya yok: Raspi bu klasördeki mevcut dosyaları kullanır.", "None active: the Raspi keeps what it already has in this folder.", "Ninguno activo: la Raspi conserva lo que ya tiene en esta carpeta.", "Keine aktiv: Der Raspi behält, was schon in diesem Ordner liegt.", "لا شيء مفعّل: يحتفظ الجهاز بما لديه في هذا المجلد."),
