@@ -1,0 +1,8 @@
+{# Mode d'emploi iPhone : fenêtre 📲 de l'en-tête (base.html) et page « Appli » (appli.html). #}
+{% set share_ic %}<svg class="ios-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg>{% endset %}
+{% set add_ic %}<svg class="ios-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>{% endset %}
+<ol>
+  <li>{{ th("Dans Safari, touche <strong>Partager</strong> {icon} (en bas de l'écran, ou dans le menu <strong>⋯</strong> selon ta version d'iOS).", icon=share_ic) }}</li>
+  <li>{{ th("Choisis <strong>Sur l'écran d'accueil</strong> {icon}.", icon=add_ic) }}</li>
+  <li>{{ th("Touche <strong>Ajouter</strong>&nbsp;: l'icône Namaz Vakti apparaît sur l'écran d'accueil.") }}</li>
+</ol>

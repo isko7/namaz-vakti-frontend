@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from flask import Flask, g, redirect, render_template, request, url_for
 
-from namaz import api, auth, db, i18n, pages, web
+from namaz import api, auth, db, i18n, pages, times, web  # noqa: F401 - times ajoute ses adresses à api.bp
 from namaz.i18n import t
 
 TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))

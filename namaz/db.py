@@ -50,6 +50,12 @@ def close_db(exc=None):
             db.commit()
         else:
             db.rollback()
+        if g.pop("wrote_times", False):   # horaires publics refaits tant que la base est ouverte (voir times.py)
+            from . import times
+            try:
+                times.build(db)
+            except Exception as e:  # noqa: BLE001 - la fiche sera refaite le lendemain au plus tard
+                print(f"Horaires publics non rafraîchis : {type(e).__name__} {e}"[:300], flush=True)
     finally:
         db.close()
         if g.pop("wrote", False):   # après le commit : les Raspis repassent par la base pour voir ce qui a changé
@@ -57,12 +63,15 @@ def close_db(exc=None):
 
 
 WRITES = re.compile(r"\s*(INSERT|UPDATE|DELETE)\b", re.IGNORECASE)
+TIMES_WRITES = re.compile(r"\s*(INSERT INTO|UPDATE|DELETE FROM)\s+(cities|prayer_times)\b", re.IGNORECASE)
 
 
 def _run(cur, sql, params, silent=False):
     cur.execute(sql, params)
     if cur.rowcount and not silent and WRITES.match(sql):
         g.wrote = True
+        if TIMES_WRITES.match(sql):
+            g.wrote_times = True
 
 
 def query(sql, params=(), one=False):

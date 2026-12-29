@@ -38,6 +38,7 @@
   <meta name="theme-color" content="#12312b" data-color="#12312b" media="(prefers-color-scheme: dark)">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+  {% block head %}{% endblock %}
 </head>
 <body>
 <header class="topbar{{ ' has-menu' if current_user }}" id="topbar">
@@ -55,6 +56,7 @@
       <a href="{{ url_for('web.agent') }}" class="{{ 'active' if request.endpoint == 'web.agent' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.agent' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>{{ t("Agent Raspi") }}</span></a>
       <a href="{{ url_for('web.audit_log') }}" class="{{ 'active' if request.endpoint == 'web.audit_log' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.audit_log' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>{{ t("Journal") }}</span></a>
       {% endif %}
+      <a href="{{ url_for('web.app_page') }}" class="{{ 'active' if request.endpoint == 'web.app_page' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.app_page' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/></svg><span>{{ t("Appli") }}</span></a>
     </nav>
     <div class="account">
       {# Mobile : le thème se règle ici, la langue prend sa place dans le bandeau. #}
@@ -110,7 +112,7 @@
     {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
   {% endwith %}<!--/flash-->
   {% if page_version %}<p class="flash error" id="offline-note" role="status" hidden>{{ t("Pas de connexion : voici les dernières informations reçues. L'état des Raspis reviendra avec le réseau.") }}</p>{% endif %}
-  <div class="install-banner" id="install-banner" hidden>
+  {% if request.endpoint != "web.app_page" %}<div class="install-banner" id="install-banner" hidden>
     <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="44" height="44" loading="lazy">
     <div class="install-text"><strong>{{ t("Namaz Vakti sur ton écran d'accueil") }}</strong>
       <span>{{ t("Ouvre-la comme une appli, en plein écran, sans passer par le navigateur.") }}</span></div>
@@ -118,7 +120,7 @@
       <button type="button" id="install-banner-go">{{ t("Installer") }}</button>
       <button type="button" class="link" id="install-banner-close">{{ t("Plus tard") }}</button>
     </div>
-  </div>
+  </div>{% endif %}
   {% block content %}{% endblock %}
 </main>
 <div id="player" class="player" hidden>
@@ -137,13 +139,7 @@
 </div>
 <dialog id="ios-install" class="slot-dialog ios-install" aria-labelledby="ios-install-title">
   <h2 id="ios-install-title">{{ t("Installer sur iPhone ou iPad") }}</h2>
-  {% set share_ic %}<svg class="ios-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/></svg>{% endset %}
-  {% set add_ic %}<svg class="ios-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>{% endset %}
-  <ol>
-    <li>{{ th("Dans Safari, touche <strong>Partager</strong> {icon} (en bas de l'écran, ou dans le menu <strong>⋯</strong> selon ta version d'iOS).", icon=share_ic) }}</li>
-    <li>{{ th("Choisis <strong>Sur l'écran d'accueil</strong> {icon}.", icon=add_ic) }}</li>
-    <li>{{ th("Touche <strong>Ajouter</strong>&nbsp;: l'icône Namaz Vakti apparaît sur l'écran d'accueil.") }}</li>
-  </ol>
+  {% include "_ios_steps.html" %}
   <p class="muted">{{ t("Depuis l'icône, Namaz Vakti s'ouvre en plein écran, comme une appli.") }}</p>
   <div class="dialog-actions"><button type="button" id="ios-install-ok">{{ t("Compris") }}</button></div>
 </dialog>

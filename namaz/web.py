@@ -200,6 +200,12 @@ def login():
     return render_template("login.html")
 
 
+@bp.get("/appli")
+def app_page():
+    """Page à envoyer à la famille : comment installer l'appli. Sans compte."""
+    return render_template("appli.html")
+
+
 @bp.post("/logout")
 def logout():
     from flask import session

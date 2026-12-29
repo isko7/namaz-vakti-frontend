@@ -289,6 +289,39 @@ MESSAGES = {
         "افتحه كتطبيق بملء الشاشة دون المرور بالمتصفح."),
     "Installer": ("Yükle", "Install", "Instalar", "Installieren", "تثبيت"),
     "Plus tard": ("Daha sonra", "Later", "Más tarde", "Später", "لاحقًا"),
+    # Page « Appli »
+    "Appli": ("Uygulama", "App", "App", "App", "التطبيق"),
+    "L'appli Namaz Vakti": ("Namaz Vakti uygulaması", "The Namaz Vakti app", "La app Namaz Vakti", "Die Namaz-Vakti-App", "تطبيق Namaz Vakti"),
+    "Les horaires, le compte à rebours et la Kıble, sur ton téléphone ou ton ordinateur. Gratuit.": (
+        "Namaz vakitleri, geri sayım ve kıble, telefonunda veya bilgisayarında. Ücretsiz.",
+        "Prayer times, countdown and Qibla, on your phone or computer. Free.",
+        "Los horarios, la cuenta atrás y la Qibla, en tu teléfono u ordenador. Gratis.",
+        "Gebetszeiten, Countdown und Qibla, auf deinem Handy oder Computer. Kostenlos.",
+        "المواقيت والعد التنازلي والقبلة على هاتفك أو حاسوبك. مجانًا."),
+    "Partager cette page": ("Bu sayfayı paylaş", "Share this page", "Compartir esta página", "Diese Seite teilen", "مشاركة هذه الصفحة"),
+    "Ouvre cette page dans <strong>Chrome</strong>.": (
+        "Bu sayfayı <strong>Chrome</strong>'da aç.", "Open this page in <strong>Chrome</strong>.", "Abre esta página en <strong>Chrome</strong>.",
+        "Öffne diese Seite in <strong>Chrome</strong>.", "افتح هذه الصفحة في <strong>Chrome</strong>."),
+    "Touche le menu <strong>⋮</strong>, puis <strong>Installer l'application</strong> (ou <strong>Ajouter à l'écran d'accueil</strong>).": (
+        "<strong>⋮</strong> menüsüne, ardından <strong>Uygulamayı yükle</strong>'ye (veya <strong>Ana ekrana ekle</strong>'ye) dokun.",
+        "Tap the <strong>⋮</strong> menu, then <strong>Install app</strong> (or <strong>Add to Home screen</strong>).",
+        "Toca el menú <strong>⋮</strong> y luego <strong>Instalar aplicación</strong> (o <strong>Añadir a pantalla de inicio</strong>).",
+        "Tippe auf das Menü <strong>⋮</strong>, dann auf <strong>App installieren</strong> (oder <strong>Zum Startbildschirm hinzufügen</strong>).",
+        "المس القائمة <strong>⋮</strong> ثم <strong>تثبيت التطبيق</strong> (أو <strong>إضافة إلى الشاشة الرئيسية</strong>)."),
+    "Ordinateur": ("Bilgisayar", "Computer", "Ordenador", "Computer", "الحاسوب"),
+    "Dans Chrome ou Edge, clique sur l'icône d'installation, à droite de la barre d'adresse.": (
+        "Chrome veya Edge'de, adres çubuğunun sağındaki yükleme simgesine tıkla.",
+        "In Chrome or Edge, click the install icon at the right of the address bar.",
+        "En Chrome o Edge, haz clic en el icono de instalación, a la derecha de la barra de direcciones.",
+        "Klicke in Chrome oder Edge auf das Installationssymbol rechts in der Adressleiste.",
+        "في Chrome أو Edge، انقر أيقونة التثبيت على جانب شريط العنوان."),
+    "Ensuite, ouvre l'appli et connecte-toi avec l'identifiant et le mot de passe qu'on t'a donnés.": (
+        "Ardından uygulamayı aç ve sana verilen kullanıcı adı ve şifreyle giriş yap.",
+        "Then open the app and sign in with the username and password you were given.",
+        "Después, abre la app e inicia sesión con el usuario y la contraseña que te han dado.",
+        "Öffne dann die App und melde dich mit dem Benutzernamen und Passwort an, die du bekommen hast.",
+        "بعد ذلك افتح التطبيق وسجّل الدخول باسم المستخدم وكلمة المرور اللذين أُعطيا لك."),
+    "Installer l'appli sur ton téléphone": ("Uygulamayı telefonuna yükle", "Install the app on your phone", "Instalar la app en tu teléfono", "App auf deinem Handy installieren", "تثبيت التطبيق على هاتفك"),
     "Installer sur iPhone ou iPad": ("iPhone veya iPad'e yükleme", "Install on iPhone or iPad", "Instalar en iPhone o iPad", "Auf iPhone oder iPad installieren", "التثبيت على iPhone أو iPad"),
     "Dans Safari, touche <strong>Partager</strong> {icon} (en bas de l'écran, ou dans le menu <strong>⋯</strong> selon ta version d'iOS).": (
         "Safari'de <strong>Paylaş</strong> {icon} düğmesine dokunun (iOS sürümünüze göre ekranın altında veya <strong>⋯</strong> menüsünde).",

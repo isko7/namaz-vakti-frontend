@@ -532,6 +532,15 @@ dialog.ios-install ol { padding-inline-start:1.3em; margin:.7em 0; }
 dialog.ios-install li { margin:.5em 0; }
 .ios-ic { width:20px; height:20px; vertical-align:-4px; fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 @media (max-width: 520px) { .install-banner { flex-wrap:wrap; } .install-actions { flex-basis:100%; justify-content:flex-end; } }
+.app-page { max-width:640px; margin:0 auto; }
+.app-top { display:flex; align-items:center; gap:14px 16px; flex-wrap:wrap; }
+.app-top img { border-radius:15px; flex:0 0 auto; }
+.app-top > div { flex:1 1 220px; }
+.app-top h1 { margin:0; font-size:1.35rem; } .app-top p { margin:.2em 0 0; }
+.app-how { margin-top:0; }
+.app-how > summary { font-size:1.08rem; }
+.app-how ol { padding-inline-start:1.3em; margin:.4em 0; } .app-how li { margin:.5em 0; }
+.login-app { text-align:center; margin-top:0; }
 
 /* ------------------------------------------------------------ mobile */
 @media (max-width: 760px) {

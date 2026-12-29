@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Appli") }}{% endblock %}
+{% block head %}
+  {# Aperçu du lien dans WhatsApp, iMessage… #}
+  <meta property="og:title" content="Namaz Vakti">
+  <meta property="og:description" content="{{ t("Horaires de prière, compte à rebours avant l'ezan, Kıble et calendrier hégirien ; pilotage des Raspis.") }}">
+  <meta property="og:image" content="{{ url_for('static', filename='icon-512.png', _external=True) }}">
+{% endblock %}
+{% block content %}
+<div class="app-page">
+  <div class="card app-top">
+    <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="64" height="64">
+    <div><h1>{{ t("L'appli Namaz Vakti") }}</h1>
+      <p class="muted">{{ t("Les horaires, le compte à rebours et la Kıble, sur ton téléphone ou ton ordinateur. Gratuit.") }}</p></div>
+    <button type="button" class="secondary" id="share-page" hidden>{{ t("Partager cette page") }}</button>
+  </div>
+  <details class="card fold app-how" data-os="android" open>
+    <summary>Android</summary>
+    <p data-install hidden><button type="button">{{ t("Installer l'appli") }}</button></p>
+    <ol>
+      <li>{{ th("Ouvre cette page dans <strong>Chrome</strong>.") }}</li>
+      <li>{{ th("Touche le menu <strong>⋮</strong>, puis <strong>Installer l'application</strong> (ou <strong>Ajouter à l'écran d'accueil</strong>).") }}</li>
+    </ol>
+  </details>
+  <details class="card fold app-how" data-os="ios" open>
+    <summary>iPhone, iPad</summary>
+    {% include "_ios_steps.html" %}
+  </details>
+  <details class="card fold app-how" data-os="computer" open>
+    <summary>{{ t("Ordinateur") }}</summary>
+    <p data-install hidden><button type="button">{{ t("Installer l'appli") }}</button></p>
+    <p>{{ t("Dans Chrome ou Edge, clique sur l'icône d'installation, à droite de la barre d'adresse.") }}</p>
+  </details>
+  {% if not current_user %}
+  <p class="muted">{{ t("Ensuite, ouvre l'appli et connecte-toi avec l'identifiant et le mot de passe qu'on t'a donnés.") }}
+    <a href="{{ url_for('web.login') }}">{{ t("Se connecter") }}</a></p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    // Seul le mode d'emploi de cet appareil reste ouvert.
+    var ua = navigator.userAgent, os = /android/i.test(ua) ? "android"
+      : /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios" : "computer";
+    document.querySelectorAll("[data-os]").forEach(function (d) { d.open = d.dataset.os === os; if (d.open) d.parentNode.insertBefore(d, d.parentNode.querySelector("[data-os]")); });
+    var share = document.getElementById("share-page");
+    if (navigator.share) {
+      share.hidden = false;
+      share.addEventListener("click", function () { navigator.share({ title: "Namaz Vakti", url: location.origin + location.pathname }).catch(function () { /* annulé */ }); });
+    }
+  })();
+</script>
+{% endblock %}
