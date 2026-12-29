@@ -58,8 +58,9 @@ def security_headers(resp):
 
 @lru_cache(maxsize=None)
 def file_version(filename):
-    """Empreinte d'un fichier de public/static, ajoutée à son adresse (« style.css?v=… ») : le navigateur peut le garder pour de bon
-    (en-tête réglé dans vercel.json), l'adresse change avec le contenu. Fichier absent de la fonction : version du déploiement."""
+    """Empreinte d'un fichier de public/static, ajoutée à son adresse (« style.css?v=… ») : le navigateur peut le garder pour de bon,
+    l'adresse change avec le contenu. vercel.json règle l'en-tête et joint ces fichiers à la fonction, que Vercel en prive d'habitude ;
+    sans eux, version du déploiement."""
     try:
         with open(os.path.join(app.static_folder, filename), "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()[:10]
