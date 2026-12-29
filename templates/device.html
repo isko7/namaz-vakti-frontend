@@ -24,10 +24,7 @@
         <h1 class="hero-title">{{ device.name }}{% if city %}<span class="hero-city">{{ city | cityname }}</span>{% endif %}</h1>
         <div class="hero-badges">
           {% if device.revoked %}<span class="pill bad">{{ t("jeton révoqué") }}</span>{% endif %}
-          {% if st.never_seen %}<span class="pill"><span class="dot idle"></span>{{ t("jamais connectée") }}</span>
-          {% elif st.online %}<span class="pill"><span class="dot ok live"></span>{{ t("en ligne") }}</span>
-          {% else %}<span class="pill"><span class="dot bad"></span>{{ t("hors ligne") }}</span>{% endif %}
-          {% if not st.never_seen and not st.synced %}<span class="pill">{{ t("synchro en attente") }}</span>{% endif %}
+          <span id="hero-live"><!--live:hero-live-->{% include "_device_badges.html" %}<!--/live--></span>
         </div>
       </div>
       <div class="hero-date"><span id="hero-date">&nbsp;</span><span class="hero-hijri"><span class="moon" id="nc-moon" aria-hidden="true"></span><span id="nc-hijri-text"></span></span></div>
@@ -50,6 +47,8 @@
     </div>
     {% if today %}<div class="hero-arc" id="hero-arc" aria-hidden="true"></div>{% endif %}
   </div>
+  {# Ici et pas en fin de page : l'en-tête est ainsi complet (heure, compte à rebours, ciel) dès le premier affichage. #}
+  <script src="{{ url_for('static', filename='hero.js') }}"></script>
 </section>
 {% endblock %}
 {% block content %}
@@ -97,7 +96,7 @@
 
 {% if today %}
 {# ------------------------------------------------------------------ Kıble #}
-<section class="card qibla-card" id="qibla" hidden>
+<section class="card qibla-card" id="qibla" data-module="{{ url_for('static', filename='qibla.js') }}" hidden>
   <details id="qibla-fold" class="fold">
     <summary><h2 class="inline-h">{{ t("Kıble") }}</h2><span class="muted fold-sub" id="qibla-summary"></span></summary>
     <div class="qibla-layout">
@@ -225,7 +224,7 @@
 <section class="card" id="etat">
   <div class="head"><h2>{{ t("État de la Raspi") }}</h2><span class="muted live-note" id="etat-refresh" title="{{ t("Mis à jour automatiquement toutes les 20 s") }}">● {{ t("en direct") }}</span></div>
   <div id="etat-live" data-url="{{ url_for('web.device_status_fragment', device_id=device.id) }}">
-    {% include "_device_status.html" %}
+    <!--live:etat-live-->{% include "_device_status.html" %}<!--/live-->
   </div>
   <form method="post" action="{{ url_for('web.device_command', device_id=device.id) }}" class="row restart-row">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="anchor" value="etat">
@@ -285,8 +284,8 @@
       <button type="button" id="log-refresh" class="secondary">↻ {{ t("Rafraîchir") }}</button>
     </div>
   </div>
-  <pre class="log" id="log-box">{{ (device.log_lines or [])[-200:] | join('\n') or t("Aucune ligne reçue pour l'instant.") }}</pre>
-  <p class="muted" id="log-info">{{ t("{n} lignes conservées (1000 max). La Raspi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).", n=(device.log_lines or []) | length) }}</p>
+  <pre class="log" id="log-box"><!--live:log-box-->{{ (device.log_lines or [])[-200:] | join('\n') or t("Aucune ligne reçue pour l'instant.") }}<!--/live--></pre>
+  <p class="muted" id="log-info"><!--live:log-info-->{{ t("{n} lignes conservées (1000 max). La Raspi envoie ses nouvelles lignes à chaque passage (environ toutes les minutes).", n=(device.log_lines or []) | length) }}<!--/live--></p>
   </div>
 
   <div class="tab-panel" role="tabpanel" id="admin-commandes" hidden>
@@ -360,6 +359,11 @@
   }
   btn.addEventListener("click", refresh);
   sel.addEventListener("change", refresh);
+  // Page gardée sur le téléphone : ses lignes datent, elles sont redemandées quand on regarde l'onglet.
+  if ("kept" in document.documentElement.dataset) {
+    addEventListener("load", () => { if (!document.getElementById("admin-logs").hidden) refresh(); });
+    document.querySelector('[aria-controls="admin-logs"]').addEventListener("click", refresh, { once: true });
+  }
   // Chaque appel réveille la base : pause si la page est cachée, arrêt au bout de 10 min (case décochée).
   auto.addEventListener("change", () => {
     clearInterval(timer);

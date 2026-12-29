@@ -370,6 +370,10 @@ td.actions .icon-btn { width:30px; height:30px; margin-inline-end:8px; vertical-
 .live-note { font-size:.75rem; color:var(--ok); }
 .live-note.stale { color:var(--muted); }
 #etat-live.flash-update .stat { animation:tile-flash .8s ease-out; }
+/* page gardée sur le téléphone, pas encore vérifiée auprès du site : l'état des Raspis peut dater */
+[data-kept] :is(#hero-live .pill, #etat-live, #appareils) { opacity:.45; }
+[data-kept] .live-note { color:var(--muted); }
+#hero-live .pill, #etat-live, #appareils { transition:opacity .2s; }
 @keyframes tile-flash { from { background:var(--accent-soft); } }
 
 /* ------------------------------------------------------------ marques des jours saints (calendrier) */
@@ -405,7 +409,7 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .hero-titlebar { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .hero-title { margin:0; font-size:1.55rem; line-height:1.2; text-shadow:0 1px 8px rgba(0,0,0,.35); }
 .hero-city { display:block; font-size:.95rem; font-weight:500; opacity:.88; }
-.hero-badges { display:flex; gap:6px; flex-wrap:wrap; }
+.hero-badges, #hero-live { display:flex; gap:6px; flex-wrap:wrap; }
 .pill { display:inline-flex; align-items:center; gap:6px; font-size:.75rem; padding:3px 10px; border-radius:99px;
         background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.22); backdrop-filter:blur(6px); white-space:nowrap; }
 .pill.bad { background:rgba(220,38,38,.55); }
@@ -426,7 +430,7 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .tile { border-radius:14px; padding:10px 14px 11px; background:rgba(6,14,34,.42); border:1px solid rgba(255,255,255,.14);
         backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); min-width:0; }
 /* Contour du compte à rebours : il fait le tour du bloc entre l'ezan précédent et le suivant
-   (blanc, orange à -45 min, rouge à -10 min). Dessiné par today.js à la taille du bloc. */
+   (blanc, orange à -45 min, rouge à -10 min). Dessiné par hero.js à la taille du bloc. */
 .tile-count { position:relative; }
 .tile-ring { position:absolute; left:-1px; top:-1px; pointer-events:none; overflow:visible; }
 .ring-bar { fill:none; stroke:rgba(255,255,255,.92); stroke-width:3; stroke-linecap:round;
@@ -442,7 +446,7 @@ details.geo-line > summary::-webkit-details-marker { display:none; }
 .tile-time.urgent { color:#ff6b6b; animation:cd-pulse 1s ease-in-out infinite; }
 @keyframes cd-pulse { 50% { opacity:.65; } }
 .tile-sub { font-size:.74rem; opacity:.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
-/* éléments du ciel (dessinés par today.js) */
+/* éléments du ciel (dessinés par hero.js) */
 .star { fill:#fff; opacity:.85; }
 .star.twinkle { animation:twinkle 3.5s ease-in-out infinite; }
 @keyframes twinkle { 50% { opacity:.2; } }

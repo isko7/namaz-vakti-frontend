@@ -57,7 +57,7 @@ Sur la page d'un appareil :
   L'ezan reste à l'heure, et le calendrier affiche l'heure de la salâ. S'il y a plusieurs MP3, la Raspi en tire un au hasard. Les délais se règlent dans `SALAS` (`namaz/manifest.py`), sans mise à jour des Raspis. Nécessite l'agent Raspi 2.0.8 : les versions précédentes jouent la salâ à l'heure du Yatsı, juste avant l'ezan, et rien le vendredi.
 - Le **son d'iftar** a été retiré : les Raspis ne le jouent plus, et d'éventuels anciens fichiers restent visibles sur la page MP3 pour pouvoir les supprimer.
 
-Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/today.js` (affichage), identiques.
+Règles des jours saints : `namaz/hijri.py` (serveur, Raspi) et `public/static/hero.js` (affichage), identiques.
 
 ## Ezan duası et alertes
 
@@ -84,7 +84,23 @@ Le site s'installe comme une appli : icône sur l'écran d'accueil, ouverture en
 - **iPhone, iPad** (Safari) : Partager → « Sur l'écran d'accueil » → « Ajouter ». L'icône 📲 de l'en-tête affiche ce mode d'emploi. Le bandeau vert passe sous la barre d'état, et le contenu évite l'encoche.
 - **Ordinateur** (Chrome, Edge) : icône d'installation dans la barre d'adresse, ou icône 📲 de l'en-tête.
 
-Fichiers : manifeste `/manifest.webmanifest` et service worker `/sw.js` (routes Flask dans `app.py`, gabarits `templates/sw.js` et `templates/offline.html`), icônes `public/static/icon-*.png` et `apple-touch-icon.png`. Le service worker ne met en cache que la page hors ligne : en ligne, tout vient du serveur. Sa version suit le commit déployé, donc chaque déploiement est pris en compte.
+Fichiers : manifeste `/manifest.webmanifest` et service worker `/sw.js` (routes Flask dans `app.py`, gabarits `templates/sw.js` et `templates/offline.html`), icônes `public/static/icon-*.png` et `apple-touch-icon.png`.
+
+### Ouverture rapide
+
+Le téléphone garde les dernières pages vues (accueil et appareils). L'appli les affiche tout de suite, même sans réseau, puis demande au site si elles sont toujours bonnes (`namaz/pages.py`) :
+
+- **Rien n'a changé** : le site ne renvoie que l'état des Raspis, sans ouvrir la base. En attendant sa réponse, cet état est grisé.
+- **Quelque chose a changé** (réglage, nouveau jour, MP3 arrivé sur la Raspi, mise à jour du site…) : la page est remplacée par la nouvelle, avec les mêmes sections ouvertes et la même position. Si tu es en train de t'en servir, le remplacement attend.
+- **Pas de réseau, ou site en panne** : la page reste affichée avec un message. Le compte à rebours continue, avec les horaires de la semaine.
+
+Une page n'est gardée que si « Rester connecté » est coché. La connexion et la déconnexion effacent tout. Après un formulaire, la page vient toujours du site.
+
+Pour les développeurs :
+- Un bloc qui change sans écriture en base (état d'une Raspi, journal) doit être entouré de `<!--live:ID-->…<!--/live-->`, dans un élément qui porte cet `id`. S'il est affiché dès l'ouverture, ajoute-le aussi à `templates/_live.html`.
+- Tout ce que la page montre d'autre doit venir de la base, ou être ajouté à la version de la page (`namaz/pages.py`). Sinon, le téléphone garderait une page périmée.
+- Les adresses de `public/static` données par `url_for` contiennent l'empreinte du fichier (`?v=…`) : le navigateur les garde un an (`vercel.json`), et l'adresse change avec le contenu.
+- `hero.js` dessine l'en-tête avant le premier affichage. Tout ce qui est long, ou caché dans une section repliée, va dans `today.js`.
 
 ## Mise à jour des Raspis depuis GitHub
 
@@ -131,6 +147,7 @@ Un passage sans nouveauté est donc traité avec la mémoire partagée de Vercel
 
 - **Nouveautés** : chaque écriture en base change un numéro de version. Au passage suivant, les Raspis repassent par la base et reçoivent la nouveauté, en une minute au plus.
 - **Dernier contact et journal** : gardés en mémoire et affichés tout de suite sur le site, puis rangés en base toutes les 3 h (0 h, 3 h, 6 h… UTC), par toutes les Raspis en même temps.
+- **Ouverture de l'appli** : tant que rien n'a changé, elle n'ouvre pas la base (voir « Ouverture rapide »).
 - **Page laissée ouverte** : son bloc « État » se met à jour sans ouvrir la base. Le rafraîchissement automatique du journal, lui, l'ouvre : il s'arrête au bout de 10 minutes.
 - **Mémoire absente, vide ou en panne** : la base répond, rien n'est bloqué.
 
@@ -138,7 +155,7 @@ Avec 3 Raspis, compte environ 6 CU-h par mois, plus les visites du site. Côté 
 
 À savoir :
 - Une modification faite sans passer par le site (console Neon, `manage.py`, déploiement d'essai) n'arrive sur les Raspis qu'au prochain passage par la base, 3 h après au plus tard. Pour l'envoyer tout de suite, enregistre n'importe quel réglage sur le site.
-- Après une pause, la première page est un peu plus lente à s'ouvrir, le temps que la base se réveille.
+- Après une pause, une page qui a besoin de la base met environ une seconde de plus à arriver, le temps que la base se réveille. L'accueil et les appareils s'affichent quand même tout de suite (voir « Ouverture rapide »).
 - `GET /api/health` répond `{"ok": true, "standby": true}` quand la mémoire fonctionne, sans ouvrir la base. Dans les journaux Vercel, chaque ligne « Base ouverte : … » indique la requête qui a ouvert la base.
 
 ## Développement local

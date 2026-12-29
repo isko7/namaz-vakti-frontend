@@ -1,0 +1,5 @@
+{# Pastilles « en ligne / synchro » de l'en-tête, mises à jour avec le bloc « État ». #}
+{% if st.never_seen %}<span class="pill"><span class="dot idle"></span>{{ t("jamais connectée") }}</span>
+{% elif st.online %}<span class="pill"><span class="dot ok live"></span>{{ t("en ligne") }}</span>
+{% else %}<span class="pill"><span class="dot bad"></span>{{ t("hors ligne") }}</span>{% endif %}
+{% if not st.never_seen and not st.synced %}<span class="pill">{{ t("synchro en attente") }}</span>{% endif %}

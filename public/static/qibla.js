@@ -87,9 +87,11 @@ export function qiblaTimes(dayStartMs, lat, lon) {
 
 /** Prochaine journée (dans les `maxDays` jours) où il y a une heure de Kıble « face au soleil ». */
 export function nextQibla(dayStartMs, lat, lon, maxDays = 370) {
+  const bearing = qiblaBearing(lat, lon);
   for (let i = 1; i <= maxDays; i++) {
-    const t = qiblaTimes(dayStartMs + i * 86400000, lat, lon);
-    if (t.face) return { days: i, ...t };
+    const start = dayStartMs + i * 86400000;
+    const face = crossings(start, start + 86400000, lat, lon, bearing)[0];
+    if (face) return { days: i, face };
   }
   return null;
 }

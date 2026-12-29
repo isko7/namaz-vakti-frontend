@@ -1,0 +1,7 @@
+{# Blocs « en direct » seuls : réponse courte à une page gardée par le téléphone (namaz/pages.py), remis à leur place par app.js. #}
+{% if detail %}{% set device, st = rows[0] %}
+<template data-live="hero-live">{% include "_device_badges.html" %}</template>
+<template data-live="etat-live">{% include "_device_status.html" %}</template>
+{% else %}
+<template data-live="appareils">{% include "_device_rows.html" %}</template>
+{% endif %}

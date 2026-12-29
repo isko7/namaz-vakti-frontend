@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from flask import (Blueprint, abort, flash, g, jsonify, redirect, render_template, request,
                    send_from_directory, url_for)
 
-from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest, standby
+from . import auth, blob, db, diyanet, geo, github, hijri, i18n, manifest, pages, standby
 from .api import MAX_LOG_LINES, hash_token
 from .auth import admin_required, login_required
 from .i18n import known, t
@@ -120,8 +120,12 @@ city_label = diyanet.city_label   # nom affiché d'une ville (« Châteaudun »)
 DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
 
 
+def local_now():
+    return datetime.now(DISPLAY_TZ)
+
+
 def local_today():
-    return datetime.now(DISPLAY_TZ).date()
+    return local_now().date()
 
 
 def week_times(city_id, days=7):
@@ -152,7 +156,7 @@ def hijri_label(info):
 
 
 def today_data(city_id, plan):
-    """Données de la page appareil pour today.js : horaires d'hier à J+7, dates hégiriennes, Kıble,
+    """Données de la page appareil pour hero.js : horaires d'hier à J+7, dates hégiriennes, Kıble,
     jours saints, ezan prévus. Tout le reste (lune, arc du soleil, Ramazan…) est calculé dans le navigateur."""
     if not city_id:
         return None
@@ -237,17 +241,21 @@ def change_password():
 @login_required
 def dashboard():
     devices = auth.accessible_devices()
-    # Un utilisateur simple avec un seul appareil arrive directement sur sa page.
+    # Un utilisateur simple avec un seul appareil arrive directement sur sa page (sans redirection : un aller-retour de moins).
     if not auth.is_admin() and len(devices) == 1:
-        return redirect(url_for("web.device_detail", device_id=devices[0]["id"]))
+        return device_page(devices[0])
     rows = [(d, device_status(d)) for d in devices]
-    return render_template("dashboard.html", rows=rows)
+    return pages.render("dashboard.html", rows, local_now(), auth.is_admin(), rows=rows)
 
 
 @bp.get("/devices/<int:device_id>")
 @login_required
 def device_detail(device_id):
-    device = auth.device_or_403(device_id)
+    return device_page(auth.device_or_403(device_id))
+
+
+def device_page(device):
+    device_id, now = device["id"], local_now()
     status = device_status(device)
     files = [f for f in all_audio() if f["category"] in manifest.CATEGORIES]   # sans les catégories retirées
     present = set((status["status"].get("files_present") or []))
@@ -264,12 +272,12 @@ def device_detail(device_id):
                pending_count=sum(1 for c in commands if c["status"] == "pending"),
                ezan_list=ezan_list(files, playlists),
                schedule={f"{r['day'].isoformat()}|{r['prayer']}": r for r in manifest.scheduled_slots(device["id"], 0)},
-               now_local=datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"),
+               now_local=now.strftime("%Y-%m-%d %H:%M"),
                week=week_times(device["city_id"]))
     ctx["plan"] = predict_plan(ctx["week"], ctx["now_local"], ctx["schedule"], playlists, files,
                                status["status"].get("rotation"))
     ctx["rotation_known"] = "rotation" in status["status"]
-    # Horloge, compte à rebours, Ramazan, Kandil, arc du soleil, Kıble : calculés par today.js.
+    # Horloge, compte à rebours, Ramazan, Kandil, arc du soleil, Kıble : calculés par hero.js et today.js.
     ctx["today"] = today_data(device["city_id"], ctx["plan"])
     ctx["salas"], ctx["salas_on"] = manifest.SALAS, manifest.salas_on(device["settings"])
     ctx["sala_times"] = {f"{s['date']}|{s['prayer']}": s["time"] for s in manifest.salas_for(
@@ -280,27 +288,29 @@ def device_detail(device_id):
         ctx["assigned"] = {r["user_id"] for r in db.query(
             "SELECT user_id FROM user_devices WHERE device_id = %s", (device_id,))}
         ctx["chosen"] = (device["settings"] or {}).get("playlists") or {}
-    return render_template("device.html", **ctx)
+    known_days = (ctx["today"] or {}).get("days")
+    return pages.render("device.html", [(device, status)], now, auth.is_admin(), until=known_days[-1]["date"] if known_days else None,
+                        turns=rotation_turns(ctx["week"], ctx["plan"], playlists, now.date().isoformat()), **ctx)
 
 
 @bp.get("/devices/<int:device_id>/status")
 def device_status_fragment(device_id):
-    """Bloc « État » seul, rechargé toutes les 20 s par la page (sans recharger la page entière). Tant que rien n'a changé, il
-    vient de la mémoire partagée : une page laissée ouverte n'empêche pas la base de dormir (voir standby.py)."""
+    """Bloc « État » et pastille de l'en-tête, rechargés toutes les 20 s par la page (sans recharger la page entière). Tant que rien n'a
+    changé, ils viennent de la mémoire partagée : une page laissée ouverte n'empêche pas la base de dormir (voir standby.py)."""
     seen = standby.watched(device_id)
     if seen is None:
         auth.load_current_user()
         return _device_status_from_db(device_id)
     device, manifest_hash, admin = seen
-    return render_template("_device_status.html", device=device, st=device_status(device, manifest_hash, admin))
+    return render_template("_poll.html", device=device, st=device_status(device, manifest_hash, admin))
 
 
 @login_required
 def _device_status_from_db(device_id):
     device = auth.device_or_403(device_id)
     st = device_status(device)
-    standby.watch(device, st["manifest_hash"], auth.is_admin())
-    return render_template("_device_status.html", device=device, st=st)
+    standby.watch(device_id, standby.pointer(device, st["manifest_hash"]), auth.is_admin())
+    return render_template("_poll.html", device=device, st=st)
 
 
 def ezan_list(files, playlists):
@@ -346,6 +356,16 @@ def predict_plan(week, now_local, schedule, playlists, files, rotation):
     return plan
 
 
+def rotation_turns(week, plan, playlists, today):
+    """Par catégorie : nombre de MP3 joués à tour de rôle, et créneaux du jour encore à venir qui feront avancer la rotation."""
+    turns = {cat: [len(playlists.get(cat) or []), []] for cat in ("sabah", "aksam", "ezan")}
+    for d in week:
+        for prayer, t in d["times"].items() if d["date"] == today else ():
+            if (plan.get(f"{today}|{prayer}") or {}).get("kind") == "rotation":
+                turns[EZAN_CATEGORY[prayer]][1].append(f"{today} {t}")
+    return turns
+
+
 @bp.post("/devices/<int:device_id>/schedule")
 @login_required
 def device_schedule(device_id):
@@ -382,7 +402,7 @@ def device_schedule(device_id):
     if not slot_time:
         flash(t("{slot} : horaire inconnu pour ce jour.", slot=label), "error")
         return back
-    if f"{day.isoformat()} {slot_time}" <= datetime.now(DISPLAY_TZ).strftime("%Y-%m-%d %H:%M"):
+    if f"{day.isoformat()} {slot_time}" <= local_now().strftime("%Y-%m-%d %H:%M"):
         flash(t("{slot} : cet horaire est déjà passé.", slot=label), "error")
         return back
     db.execute(
