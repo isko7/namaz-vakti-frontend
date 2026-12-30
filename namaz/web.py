@@ -198,10 +198,14 @@ def login():
     return render_template("login.html")
 
 
+# Dernière version publiée par le dépôt des Raspis (dossier android/)
+APK = "https://github.com/isko7/namaz-vakti/releases/latest/download/namaz-vakti.apk"
+
+
 @bp.get("/appli")
 def app_page():
     """Page à envoyer à la famille : comment installer l'appli. Sans compte."""
-    return render_template("appli.html")
+    return render_template("appli.html", apk=APK)
 
 
 @bp.post("/logout")

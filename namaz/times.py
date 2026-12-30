@@ -2,14 +2,17 @@
 
 - GET /api/times        villes disponibles : {"cities": [{"id": 1, "name": "Châteaudun"}]}
 - GET /api/times/<id>   horaires d'une ville, d'hier au dernier jour connu (environ une semaine)
+- GET /api/widget.js    script du widget iPhone (Scriptable), avec sa version : il se met à jour tout seul depuis cette adresse
 - ?lang=fr|tr|en|es|de|ar pour les noms (prières, dates hégiriennes, jours saints), en français par défaut
 
 Tout le monde peut appeler ces adresses : elles ne doivent pas réveiller la base (voir standby.py). Une seule fiche en mémoire partagée
 contient toutes les villes ; elle est refaite dès qu'une ville ou un horaire change (db.close_db), pendant que la base est ouverte."""
+import hashlib
 import time
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
-from flask import g, jsonify, request
+from flask import Response, g, jsonify, request
 
 from . import db, diyanet, hijri, i18n, standby, web
 from .api import bp
@@ -20,6 +23,8 @@ FRESH = 26 * 3600            # s : au-delà, relue en base (la récupération de
 INSTANCE = 600               # s : sans mémoire partagée, chaque instance garde sa copie
 NAMES = {"fajr": "İmsak", "sunrise": "Güneş", "dhuhr": "Öğle", "asr": "İkindi", "maghrib": "Akşam", "isha": "Yatsı"}
 _copy = None
+_script = (Path(__file__).resolve().parent.parent / "templates" / "widget.js").read_text(encoding="utf-8")
+WIDGET = _script.replace("__VERSION__", hashlib.sha256(_script.encode()).hexdigest()[:10])
 
 
 def build(conn):
@@ -48,6 +53,13 @@ def _cities():
 def _answer(**data):
     resp = jsonify(**data)
     resp.headers["Cache-Control"] = "public, max-age=0, s-maxage=1800"   # gardée 30 min par Vercel, jamais par le téléphone
+    return resp
+
+
+@bp.get("/widget.js")
+def ios_widget():
+    resp = Response(WIDGET, mimetype="text/javascript")
+    resp.headers["Cache-Control"] = "public, max-age=0, s-maxage=1800"
     return resp
 
 

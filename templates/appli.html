@@ -16,15 +16,36 @@
   </div>
   <details class="card fold app-how" data-os="android" open>
     <summary>Android</summary>
-    <p data-install hidden><button type="button">{{ t("Installer l'appli") }}</button></p>
+    <p>{{ t("L'appli complète, avec les widgets et la notification du compte à rebours.") }}</p>
+    <p><a class="button" href="{{ apk }}">{{ t("Télécharger l'appli") }}</a></p>
     <ol>
-      <li>{{ th("Ouvre cette page dans <strong>Chrome</strong>.") }}</li>
-      <li>{{ th("Touche le menu <strong>⋮</strong>, puis <strong>Installer l'application</strong> (ou <strong>Ajouter à l'écran d'accueil</strong>).") }}</li>
+      <li>{{ th("Ouvre le fichier <strong>namaz-vakti.apk</strong> une fois téléchargé.") }}</li>
+      <li>{{ t("Android demande si tu fais confiance à cette source : autorise-la, puis touche Installer.") }}</li>
+      <li>{{ t("Pour un widget : appuie longtemps sur l'écran d'accueil, puis Widgets, Namaz Vakti.") }}</li>
     </ol>
+    <p><a href="intent://reglages#Intent;scheme=namazvakti;package=fr.kilinc.namazvakti;end">{{ t("Déjà installée ? Régler les widgets et la notification") }}</a></p>
+    <details class="app-more"><summary>{{ t("Sans télécharger de fichier (pas de widgets)") }}</summary>
+      <p data-install hidden><button type="button" class="secondary">{{ t("Installer l'appli") }}</button></p>
+      <ol>
+        <li>{{ th("Ouvre cette page dans <strong>Chrome</strong>.") }}</li>
+        <li>{{ th("Touche le menu <strong>⋮</strong>, puis <strong>Installer l'application</strong> (ou <strong>Ajouter à l'écran d'accueil</strong>).") }}</li>
+      </ol>
+    </details>
   </details>
   <details class="card fold app-how" data-os="ios" open>
     <summary>iPhone, iPad</summary>
     {% include "_ios_steps.html" %}
+    <h2>{{ t("Les widgets") }}</h2>
+    <p>{{ t("Écran d'accueil et écran verrouillé, avec le compte à rebours. Ils passent par Scriptable, une appli gratuite.") }}</p>
+    <ol>
+      <li>{{ t("Installe Scriptable.") }}<br><a class="button secondary" href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">{{ t("Ouvrir l'App Store") }}</a></li>
+      <li>{{ t("Copie le script du widget.") }}<br><button type="button" id="copy-widget">{{ t("Copier le script") }}</button></li>
+      <li>{{ th("Dans Scriptable, touche <strong>+</strong> en haut à droite et colle le script. Touche le nom en haut pour l'appeler <strong>Namaz Vakti</strong>.") }}</li>
+      <li>{{ th("Touche <strong>▶</strong> et choisis ta ville.") }}</li>
+      <li>{{ th("Appuie longtemps sur l'écran d'accueil, ajoute un widget <strong>Scriptable</strong>, petit ou moyen.") }}</li>
+      <li>{{ th("Appuie longtemps sur ce widget, puis <strong>Modifier le widget</strong> : dans <strong>Script</strong>, choisis Namaz Vakti.") }}</li>
+    </ol>
+    <p class="muted">{{ th("Une autre ville sur un deuxième widget : écris son nom dans <strong>Parameter</strong>. Le script se met à jour tout seul.") }}</p>
   </details>
   <details class="card fold app-how" data-os="computer" open>
     <summary>{{ t("Ordinateur") }}</summary>
@@ -44,6 +65,16 @@
     var ua = navigator.userAgent, os = /android/i.test(ua) ? "android"
       : /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios" : "computer";
     document.querySelectorAll("[data-os]").forEach(function (d) { d.open = d.dataset.os === os; if (d.open) d.parentNode.insertBefore(d, d.parentNode.querySelector("[data-os]")); });
+    var copy = document.getElementById("copy-widget"), label = copy.textContent;
+    copy.addEventListener("click", function () {
+      // Safari n'autorise la copie que pendant l'appui : on lui donne le texte à venir, pas le texte reçu.
+      var text = fetch("/api/widget.js").then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
+      var done = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write
+        ? navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then(function (s) { return new Blob([s], { type: "text/plain" }); }) })])
+        : text.then(function (s) { return navigator.clipboard.writeText(s); });
+      done.then(function () { copy.textContent = t("Script copié"); }, function () { copy.textContent = t("Copie impossible, réessaie"); })
+        .then(function () { setTimeout(function () { copy.textContent = label; }, 4000); });
+    });
     var share = document.getElementById("share-page");
     if (navigator.share) {
       share.hidden = false;
