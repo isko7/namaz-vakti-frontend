@@ -118,8 +118,13 @@ def ready():
     return bool(stamp) and stamp == f"{_get(_key('version'))}:{CODE}"
 
 
+def window_start():
+    """Dernière heure fixe de passage des Raspis par la base : ce qui dépend de l'heure dans un manifeste ne doit changer qu'à ce moment."""
+    return int(time.time()) // WINDOW * WINDOW
+
+
 def _next_window():
-    return (int(time.time()) // WINDOW + 1) * WINDOW
+    return window_start() + WINDOW
 
 
 def _seen(card):

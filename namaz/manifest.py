@@ -3,8 +3,11 @@ import hashlib
 import json
 import os
 from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
-from . import db, hijri
+from . import db, hijri, standby
+
+DISPLAY_TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
 
 CATEGORIES = ("sabah", "aksam", "ezan", "dua", "alert10", "alert45", "bird", "sala")
 # Catégories retirées : plus envoyées aux Raspis ni proposées à l'ajout. Leurs anciens fichiers restent
@@ -40,8 +43,8 @@ def salas_on(settings):
 
 
 def salas_for(days_times, settings):
-    """Salâs à jouer sur ces jours consécutifs [(date, horaires)], avec leur heure. Kandils : dates hégiriennes de Diyanet.
-    Un jeudi soir de Kandil (Regaip…) ne donne qu'une salâ."""
+    """Salâs à jouer sur ces jours consécutifs [(date, horaires)], avec leur heure, dans l'ordre. Kandils : dates hégiriennes
+    de Diyanet. Un jeudi soir de Kandil (Regaip…) ne donne qu'une salâ."""
     on = salas_on(settings)
     events = hijri.events_for([hijri.day_info(d, times) for d, times in days_times])
     out = []
@@ -59,15 +62,25 @@ def salas_for(days_times, settings):
             if times.get(prayer):
                 at = datetime.combine(d, time.fromisoformat(times[prayer])) - timedelta(minutes=SALAS[kind]["before"])
                 out.append({"date": at.date().isoformat(), "time": f"{at:%H:%M}", "prayer": prayer, "name": name})
-    return out
+    return sorted(out, key=lambda s: (s["date"], s["time"]))
+
+
+def next_sala(salas):
+    """La prochaine salâ de cette liste, ou None. Elle le reste jusqu'au passage des Raspis par la base qui suit son heure (3 h au plus,
+    voir standby.py) : entre deux passages le manifeste ne change pas. La salâ suivante vient toujours plus de 5 h après."""
+    since = datetime.fromtimestamp(standby.window_start(), DISPLAY_TZ) - timedelta(minutes=5)   # 5 min : salâ lancée un peu en retard
+    return next((s for s in salas if f"{s['date']} {s['time']}" >= f"{since:%Y-%m-%d %H:%M}"), None)
 
 
 def scheduled_slots(device_id, since_days=1):
-    """Créneaux programmés (jour + prière → MP3) à partir d'hier, MP3 supprimés exclus."""
+    """Choix faits pour un créneau (jour + prière) à partir d'hier : MP3 de l'ezan, de la salâ jouée avant, ou des deux.
+    Un MP3 supprimé ne compte plus."""
     return db.query(
-        """SELECT s.day, s.prayer, s.audio_id, a.name, a.category FROM device_schedule s
-           JOIN audio_files a ON a.id = s.audio_id AND NOT a.deleted
-           WHERE s.device_id = %s AND s.day >= current_date - %s ORDER BY s.day, s.prayer""",
+        """SELECT s.day, s.prayer, ezan.id AS audio_id, ezan.name, sala.id AS sala_id, sala.name AS sala_name FROM device_schedule s
+           LEFT JOIN audio_files ezan ON ezan.id = s.audio_id AND NOT ezan.deleted
+           LEFT JOIN audio_files sala ON sala.id = s.sala_id AND NOT sala.deleted
+           WHERE s.device_id = %s AND s.day >= current_date - %s AND (ezan.id IS NOT NULL OR sala.id IS NOT NULL)
+           ORDER BY s.day, s.prayer""",
         (device_id, since_days),
     )
 
@@ -144,7 +157,7 @@ def build(device):
     commands = pending_commands(device["id"])
     slots = scheduled_slots(device["id"])
     needed = {fid for ids in playlists.values() for fid in ids}
-    needed.update(s["audio_id"] for s in slots)  # téléchargés à l'avance par la Raspi
+    needed.update(fid for s in slots for fid in (s["audio_id"], s["sala_id"]) if fid)  # téléchargés à l'avance par la Raspi
     for c in commands:
         fid = (c["payload"] or {}).get("audio_id")
         if fid in by_id:
@@ -167,6 +180,11 @@ def build(device):
     agent = db.query("SELECT version, url, sha256 FROM agent_release WHERE id = 1", one=True)
     settings = device["settings"] or {}
     salas = salas_for(days_times, settings)
+    # Salâ choisie pour un créneau : la Raspi tire la salâ au hasard dans cette liste, qui se réduit donc au MP3 choisi quand vient son tour.
+    chosen = {(s["day"].isoformat(), s["prayer"]): s["sala_id"] for s in slots if s["sala_id"]}
+    coming = next_sala(salas)
+    if coming and (coming["date"], coming["prayer"]) in chosen:
+        playlists["sala"] = [chosen[coming["date"], coming["prayer"]]]
 
     return {
         "schema": MANIFEST_SCHEMA,
@@ -187,7 +205,7 @@ def build(device):
         "files": [_file_entry(by_id[fid]) for fid in sorted(needed)],
         "playlists": playlists,
         "scheduled": [{"date": s["day"].isoformat(), "prayer": s["prayer"], "audio_id": s["audio_id"], "name": s["name"]}
-                      for s in slots],
+                      for s in slots if s["audio_id"]],
         "commands": [
             {"id": str(c["id"]), "type": c["type"], "payload": c["payload"] or {}, "created_at": c["created_at"].isoformat()}
             for c in commands

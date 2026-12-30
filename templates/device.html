@@ -10,6 +10,13 @@
   <span class="alert-state {{ 'on' if on else 'off' }}">{{ state }}</span>
 </form>
 {% endmacro %}
+{# Fenêtre d'un créneau : un MP3 de la liste (planned : celui que la Raspi jouera sans choix, valeur vide), et ▶ pour l'écouter. #}
+{% macro slot_option(r, planned=false) %}
+<option value="{{ '' if planned else r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ r.file.category }}">
+  {%- if planned %}{{ t("{name} — prévu", name=r.file.name) }}{% elif r.enabled %}{{ r.file.name | isolate }}{% else %}{{ t("{name} — inactif sur cette Raspi", name=r.file.name) }}{% endif -%}
+</option>
+{% endmacro %}
+{% macro slot_play() %}<button type="button" class="play-btn" data-src="" data-title="" aria-label="{{ t("Écouter le MP3 choisi") }}" title="{{ t("Écouter ici") }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>{% endmacro %}
 {% block title %}{{ device.name }}{% endblock %}
 {% block hero %}
 {% set s = st.status %}
@@ -57,14 +64,15 @@
 {% if city %}
 <section class="card" id="horaires">
   <h2>{{ t("Horaires") }} <span class="muted">· {{ t("7 prochains jours") }}</span></h2>
-  {{ week_table(week, schedule, now_local, present, plan, sala_times) }}
+  {{ week_table(week, schedule, now_local, present, plan, sala_slots) }}
   <p class="muted legend">
     <span class="legend-item"><span class="legend-swatch rotation">{{ t("Nom") }}</span> {{ t("prévu par la rotation") }}</span>
     <span class="legend-item"><span class="legend-swatch chosen">♪ {{ t("Nom") }}</span> {{ t("choisi pour ce créneau") }}</span>
     <span class="legend-item">⏳ {{ t("pas encore sur la Raspi") }}</span>
-    {% if sala_times %}<span class="legend-item"><span class="slot-special">☾</span> {{ t("salâ avant l'ezan") }}</span>{% endif %}
+    {% if sala_slots %}<span class="legend-item"><span class="slot-special">☾</span> {{ t("salâ avant l'ezan") }}</span>{% endif %}
   </p>
   <p class="muted">{{ t("Clique sur un horaire pour choisir l'ezan joué à ce moment-là.") }}
+    {% if sala_slots %}{{ t("Avec ☾, tu choisis aussi la salâ.") }}{% endif %}
     {% if not rotation_known %}{{ t("La rotation affichée est approximative tant que la Raspi n'a pas l'agent 2.0.3 (elle indique sa position dans la rotation).") }}{% endif %}</p>
 </section>
 
@@ -75,20 +83,30 @@
     <h2 id="slot-title">{{ t("Choisir l'ezan") }}</h2>
     <p class="muted" id="slot-sub"></p>
     <p class="muted" id="slot-empty" hidden>{{ t("Aucun MP3 dans cette catégorie : ajoute-en depuis la bibliothèque MP3.") }}</p>
+    {# Salâ jouée avant cet ezan. Sans choix, la Raspi en tire une au hasard ; s'il n'y en a qu'une active, c'est elle qui est prévue. #}
+    <label id="slot-sala" hidden><span id="slot-sala-label"></span>
+      <span class="slot-pick">
+        <select name="sala_id" disabled>
+          {% set sala = ezan_list | selectattr('cat', 'equalto', 'sala') | first %}
+          {% set only = sala.active | length == 1 %}
+          {% if not only %}<option value="">{{ t("Au hasard") if sala.rows else t("Aucun MP3 dans cette catégorie.") }}</option>{% endif %}
+          {% for r in sala.rows %}{{ slot_option(r, planned=only and r.enabled) }}{% endfor %}
+        </select>
+        {{ slot_play() }}
+      </span>
+    </label>
     <label>{{ t("Ezan joué") }}
       <span class="slot-pick">
         <select name="audio_id" required></select>
         <select id="slot-all" hidden disabled>
-          {% for g in ezan_list if g.cat in ('sabah', 'aksam', 'ezan') %}
-            {% for r in g.rows %}<option value="{{ r.file.id }}" data-url="{{ r.file.url }}" data-cat="{{ g.cat }}">{{ r.file.name | isolate if r.enabled else t("{name} — inactif sur cette Raspi", name=r.file.name) }}</option>{% endfor %}
-          {% endfor %}
+          {% for g in ezan_list if g.cat in ('sabah', 'aksam', 'ezan') %}{% for r in g.rows %}{{ slot_option(r) }}{% endfor %}{% endfor %}
         </select>
-        <button type="button" class="play-btn from-select" data-src="" data-title="" aria-label="{{ t("Écouter le MP3 choisi") }}" title="{{ t("Écouter ici") }}"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+        {{ slot_play() }}
       </span>
     </label>
     <div class="dialog-actions">
       <button type="submit">{{ t("Appliquer") }}</button>
-      <button type="submit" class="secondary" id="slot-clear" formnovalidate>{{ t("Retirer le choix") }}</button>
+      <button type="submit" class="secondary" id="slot-clear" name="clear" value="1" formnovalidate></button>
       <button type="button" class="link" id="slot-cancel">{{ t("Annuler") }}</button>
     </div>
   </form>
@@ -210,7 +228,7 @@
           </li>
         {% endfor %}
         </ul>
-        <p class="muted">{% if g.rotation %}{{ t("Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.") }}{% else %}{{ t("Un fichier actif est tiré au hasard.") }}{% endif %}
+        <p class="muted">{% if g.rotation %}{{ t("Les fichiers actifs sont joués à tour de rôle, dans l'ordre numéroté.") }}{% else %}{{ t("Un fichier actif est tiré au hasard.") }}{% if g.cat == 'sala' %} {{ t("Pour en choisir un, clique sur le Yatsı ou l'Öğle concerné dans le calendrier.") }}{% endif %}{% endif %}
           {% if not g.active %}{% if g.cat == 'dua' %}{{ t("Aucun actif : rien n'est lu après l'ezan.") }}{% else %}{{ t("Aucun actif : la Raspi garde ce qu'elle a déjà dans ce dossier.") }}{% endif %}{% endif %}</p>
         {% else %}<p class="muted">{% if is_admin() %}{% set link %}<a href="{{ url_for('web.audio', _anchor='mp3-' ~ g.cat) }}">{{ t("MP3") }}</a>{% endset %}{{ th("Aucun MP3 dans cette catégorie : ajoute-en depuis la page {link}.", link=link) }}{% else %}{{ t("Aucun MP3 dans cette catégorie.") }}{% endif %}</p>{% endif %}
       </details>
