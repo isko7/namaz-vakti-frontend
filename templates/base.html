@@ -11,6 +11,8 @@
   <script>
     // Appliqué avant l'affichage pour éviter un flash : thème choisi, sinon celui du système.
     (function () { try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {} })();
+    // Déjà dans l'appli (Android, ou icône de l'écran d'accueil sur iPhone) : le menu propose les widgets, plus l'installation.
+    (function () { var app = /NamazVaktiApp/.test(navigator.userAgent) ? "android" : navigator.standalone === true ? "ios" : ""; if (app) document.documentElement.dataset.app = app; })();
   </script>
   {# Textes du navigateur : t("texte français", {valeurs}). En français, aucun dictionnaire : le texte du code s'affiche tel quel. #}
   {% set catalog = js_catalog() %}{% if catalog %}<script type="application/json" id="i18n">{{ catalog | tojson }}</script>{% endif %}
@@ -56,7 +58,7 @@
       <a href="{{ url_for('web.agent') }}" class="{{ 'active' if request.endpoint == 'web.agent' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.agent' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>{{ t("Agent Raspi") }}</span></a>
       <a href="{{ url_for('web.audit_log') }}" class="{{ 'active' if request.endpoint == 'web.audit_log' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.audit_log' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span>{{ t("Journal") }}</span></a>
       {% endif %}
-      <a href="{{ url_for('web.app_page') }}" class="{{ 'active' if request.endpoint == 'web.app_page' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.app_page' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/></svg><span>{{ t("Appli") }}</span></a>
+      <a href="{{ url_for('web.app_page') }}" class="{{ 'active' if request.endpoint == 'web.app_page' }}"{{ ' aria-current="page"' | safe if request.endpoint == 'web.app_page' }}><svg class="nav-ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10.5 18h3"/></svg><span class="out-app">{{ t("Appli") }}</span><span class="in-app">{{ t("Widgets") }}</span></a>
     </nav>
     <div class="account">
       {# Mobile : le thème se règle ici, la langue prend sa place dans le bandeau. #}

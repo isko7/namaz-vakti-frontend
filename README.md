@@ -88,6 +88,8 @@ Fichiers : manifeste `/manifest.webmanifest` et service worker `/sw.js` (routes 
 
 La page publique `/appli` donne ce mode d'emploi, avec celui de l'appareil en premier : c'est le lien à envoyer à la famille.
 
+Dans l'appli (Android : « NamazVaktiApp » dans l'agent utilisateur ; iPhone : icône de l'écran d'accueil), `base.html` pose `data-app` : l'entrée « Appli » du menu devient « Widgets ». Sur Android, l'appli l'intercepte et ouvre ses réglages.
+
 ### Horaires publics
 
 Pour les widgets et l'appli Android, `namaz/times.py` donne les horaires d'une ville sans compte, et rien d'autre (ni appareil, ni utilisateur) :

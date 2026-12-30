@@ -21,6 +21,7 @@
     });
     document.querySelectorAll("[data-theme-label]").forEach((n) => { n.textContent = LABEL[mode]; });
     bars.forEach((m) => { m.content = mode === "system" ? m.dataset.color : mode === "dark" ? "#12312b" : "#11665a"; });
+    window.NamazApp?.theme(mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));   // appli Android : bords de l'écran
   };
   apply(current());
   btns.forEach((btn) => btn.addEventListener("click", () => apply(ORDER[(ORDER.indexOf(current()) + 1) % ORDER.length])));

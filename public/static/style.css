@@ -63,6 +63,8 @@ h1 { font-size:1.6rem; margin:.2em 0 .6em; } h2 { font-size:1.15rem; margin:0 0 
 .account .nav-ic { width:16px; height:16px; }
 .account-logout { text-decoration:none !important; }
 .nav-only { display:none; }
+/* Site ouvert dans l'appli ou dans un navigateur (data-app, base.html) */
+:root:not([data-app]) .in-app, :root[data-app] .out-app, :root[data-app] .app-how:not([data-os="ios"]) { display:none; }
 .top-actions { display:flex; align-items:center; gap:8px; margin-inline-start:auto; }
 .nav-panel + .top-actions { margin-inline-start:0; }
 button.icon { background:rgba(255,255,255,.14); color:var(--top-text); width:36px; height:36px; padding:0; border-radius:50%;

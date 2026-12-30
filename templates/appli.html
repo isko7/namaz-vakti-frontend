@@ -8,7 +8,7 @@
 {% endblock %}
 {% block content %}
 <div class="app-page">
-  <div class="card app-top">
+  <div class="card app-top out-app">
     <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="64" height="64">
     <div><h1>{{ t("L'appli Namaz Vakti") }}</h1>
       <p class="muted">{{ t("Les horaires, le compte à rebours et la Kıble, sur ton téléphone ou ton ordinateur. Gratuit.") }}</p></div>
@@ -21,7 +21,7 @@
     <ol>
       <li>{{ th("Ouvre le fichier <strong>namaz-vakti.apk</strong> une fois téléchargé.") }}</li>
       <li>{{ t("Android demande si tu fais confiance à cette source : autorise-la, puis touche Installer.") }}</li>
-      <li>{{ t("Pour un widget : appuie longtemps sur l'écran d'accueil, puis Widgets, Namaz Vakti.") }}</li>
+      <li>{{ t("Ouvre l'appli et connecte-toi. Pour les widgets : menu, puis Widgets.") }}</li>
     </ol>
     <p><a href="intent://reglages#Intent;scheme=namazvakti;package=fr.kilinc.namazvakti;end">{{ t("Déjà installée ? Régler les widgets et la notification") }}</a></p>
     <details class="app-more"><summary>{{ t("Sans télécharger de fichier (pas de widgets)") }}</summary>
@@ -34,7 +34,7 @@
   </details>
   <details class="card fold app-how" data-os="ios" open>
     <summary>iPhone, iPad</summary>
-    {% include "_ios_steps.html" %}
+    <div class="out-app">{% include "_ios_steps.html" %}</div>
     <h2>{{ t("Les widgets") }}</h2>
     <p>{{ t("Écran d'accueil et écran verrouillé, avec le compte à rebours. Ils passent par Scriptable, une appli gratuite.") }}</p>
     <ol>
