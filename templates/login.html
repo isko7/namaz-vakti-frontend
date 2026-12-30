@@ -9,5 +9,5 @@
   <label class="check remember"><input type="checkbox" name="remember" value="1" checked> {{ t("Rester connecté sur cet appareil") }}</label>
   <button>{{ t("Se connecter") }}</button>
 </form>
-<p class="login-app"><a href="{{ url_for('web.app_page') }}">{{ t("Installer l'appli sur ton téléphone") }}</a></p>
+<p class="login-app"><a href="{{ url_for('web.app_page') }}"><span class="out-app">{{ t("Installer l'appli sur ton téléphone") }}</span><span class="in-app">{{ t("Widgets") }}</span></a></p>
 {% endblock %}
