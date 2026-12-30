@@ -190,6 +190,15 @@ def read_page(name):
     return _get(_key(f"page:{name}"))
 
 
+def keep_times(name, card):
+    """Range les horaires publics (voir times.py)."""
+    _set(_key(name), card)
+
+
+def read_times(name):
+    return _get(_key(name))
+
+
 def pointer(device, manifest_hash):
     """De quoi retrouver plus tard l'état d'une Raspi sans la base (voir glimpse)."""
     return [_key(f"raspi:{device['token_hash']}"), manifest_hash, _next_window()]

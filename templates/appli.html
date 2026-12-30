@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Appli") }}{% endblock %}
+{% block head %}
+  {# Aperçu du lien dans WhatsApp, iMessage… #}
+  <meta property="og:title" content="Namaz Vakti">
+  <meta property="og:description" content="{{ t("Horaires de prière, compte à rebours avant l'ezan, Kıble et calendrier hégirien ; pilotage des Raspis.") }}">
+  <meta property="og:image" content="{{ url_for('static', filename='icon-512.png', _external=True) }}">
+{% endblock %}
+{% block content %}
+<div class="app-page">
+  <div class="card app-top">
+    <img src="{{ url_for('static', filename='favicon-192.png') }}" alt="" width="64" height="64">
+    <div><h1>{{ t("L'appli Namaz Vakti") }}</h1>
+      <p class="muted">{{ t("Les horaires, le compte à rebours et la Kıble, sur ton téléphone ou ton ordinateur. Gratuit.") }}</p></div>
+    <button type="button" class="secondary" id="share-page" hidden>{{ t("Partager cette page") }}</button>
+  </div>
+  <details class="card fold app-how" data-os="android" open>
+    <summary>Android</summary>
+    <p>{{ t("L'appli complète, avec les widgets et la notification du compte à rebours.") }}</p>
+    <p><a class="button" href="{{ apk }}">{{ t("Télécharger l'appli") }}</a></p>
+    <ol>
+      <li>{{ th("Ouvre le fichier <strong>namaz-vakti.apk</strong> une fois téléchargé.") }}</li>
+      <li>{{ t("Android demande si tu fais confiance à cette source : autorise-la, puis touche Installer.") }}</li>
+      <li>{{ t("Pour un widget : appuie longtemps sur l'écran d'accueil, puis Widgets, Namaz Vakti.") }}</li>
+    </ol>
+    <p><a href="intent://reglages#Intent;scheme=namazvakti;package=fr.kilinc.namazvakti;end">{{ t("Déjà installée ? Régler les widgets et la notification") }}</a></p>
+    <details class="app-more"><summary>{{ t("Sans télécharger de fichier (pas de widgets)") }}</summary>
+      <p data-install hidden><button type="button" class="secondary">{{ t("Installer l'appli") }}</button></p>
+      <ol>
+        <li>{{ th("Ouvre cette page dans <strong>Chrome</strong>.") }}</li>
+        <li>{{ th("Touche le menu <strong>⋮</strong>, puis <strong>Installer l'application</strong> (ou <strong>Ajouter à l'écran d'accueil</strong>).") }}</li>
+      </ol>
+    </details>
+  </details>
+  <details class="card fold app-how" data-os="ios" open>
+    <summary>iPhone, iPad</summary>
+    {% include "_ios_steps.html" %}
+    <h2>{{ t("Les widgets") }}</h2>
+    <p>{{ t("Écran d'accueil et écran verrouillé, avec le compte à rebours. Ils passent par Scriptable, une appli gratuite.") }}</p>
+    <ol>
+      <li>{{ t("Installe Scriptable.") }}<br><a class="button secondary" href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener">{{ t("Ouvrir l'App Store") }}</a></li>
+      <li>{{ t("Copie le script du widget.") }}<br><button type="button" id="copy-widget">{{ t("Copier le script") }}</button></li>
+      <li>{{ th("Dans Scriptable, touche <strong>+</strong> en haut à droite et colle le script. Touche le nom en haut pour l'appeler <strong>Namaz Vakti</strong>.") }}</li>
+      <li>{{ th("Touche <strong>▶</strong> et choisis ta ville.") }}</li>
+      <li>{{ th("Appuie longtemps sur l'écran d'accueil, ajoute un widget <strong>Scriptable</strong>, petit ou moyen.") }}</li>
+      <li>{{ th("Appuie longtemps sur ce widget, puis <strong>Modifier le widget</strong> : dans <strong>Script</strong>, choisis Namaz Vakti.") }}</li>
+    </ol>
+    <p class="muted">{{ th("Une autre ville sur un deuxième widget : écris son nom dans <strong>Parameter</strong>. Le script se met à jour tout seul.") }}</p>
+  </details>
+  <details class="card fold app-how" data-os="computer" open>
+    <summary>{{ t("Ordinateur") }}</summary>
+    <p data-install hidden><button type="button">{{ t("Installer l'appli") }}</button></p>
+    <p>{{ t("Dans Chrome ou Edge, clique sur l'icône d'installation, à droite de la barre d'adresse.") }}</p>
+  </details>
+  {% if not current_user %}
+  <p class="muted">{{ t("Ensuite, ouvre l'appli et connecte-toi avec l'identifiant et le mot de passe qu'on t'a donnés.") }}
+    <a href="{{ url_for('web.login') }}">{{ t("Se connecter") }}</a></p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    // Seul le mode d'emploi de cet appareil reste ouvert.
+    var ua = navigator.userAgent, os = /android/i.test(ua) ? "android"
+      : /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "ios" : "computer";
+    document.querySelectorAll("[data-os]").forEach(function (d) { d.open = d.dataset.os === os; if (d.open) d.parentNode.insertBefore(d, d.parentNode.querySelector("[data-os]")); });
+    var copy = document.getElementById("copy-widget"), label = copy.textContent;
+    copy.addEventListener("click", function () {
+      // Safari n'autorise la copie que pendant l'appui : on lui donne le texte à venir, pas le texte reçu.
+      var text = fetch("/api/widget.js").then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); });
+      var done = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write
+        ? navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then(function (s) { return new Blob([s], { type: "text/plain" }); }) })])
+        : text.then(function (s) { return navigator.clipboard.writeText(s); });
+      done.then(function () { copy.textContent = t("Script copié"); }, function () { copy.textContent = t("Copie impossible, réessaie"); })
+        .then(function () { setTimeout(function () { copy.textContent = label; }, 4000); });
+    });
+    var share = document.getElementById("share-page");
+    if (navigator.share) {
+      share.hidden = false;
+      share.addEventListener("click", function () { navigator.share({ title: "Namaz Vakti", url: location.origin + location.pathname }).catch(function () { /* annulé */ }); });
+    }
+  })();
+</script>
+{% endblock %}

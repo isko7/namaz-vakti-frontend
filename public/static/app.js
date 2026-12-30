@@ -72,8 +72,9 @@
   const hintOff = () => { try { return localStorage.getItem("installHint") === "off"; } catch (e) { return false; } };
   const stopHint = () => { if (banner) banner.hidden = true; try { localStorage.setItem("installHint", "off"); } catch (e) { /* ignore */ } };
   let deferred = null;   // invitation d'installation d'Android / Chrome, gardée pour le clic
-  const show = () => { btn.hidden = false; if (banner && mobile && !hintOff()) banner.hidden = false; };
-  const hide = () => { btn.hidden = true; if (banner) banner.hidden = true; };
+  const direct = document.querySelectorAll("[data-install]");   // boutons de la page « Appli » : seulement si le navigateur propose l'installation
+  const show = () => { btn.hidden = false; direct.forEach((b) => { b.hidden = !deferred; }); if (banner && mobile && !hintOff()) banner.hidden = false; };
+  const hide = () => { btn.hidden = true; direct.forEach((b) => { b.hidden = true; }); if (banner) banner.hidden = true; };
   const install = async () => {
     if (deferred) {
       const ev = deferred; deferred = null;
@@ -89,6 +90,7 @@
   addEventListener("appinstalled", hide);
   if (isIOS) show();
   btn.addEventListener("click", install);
+  direct.forEach((b) => b.addEventListener("click", install));
   document.getElementById("install-banner-go")?.addEventListener("click", install);
   document.getElementById("install-banner-close")?.addEventListener("click", stopHint);
   document.getElementById("ios-install-ok")?.addEventListener("click", () => { dlg.close(); stopHint(); });

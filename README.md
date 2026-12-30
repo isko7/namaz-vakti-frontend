@@ -86,6 +86,24 @@ Le site s'installe comme une appli : icône sur l'écran d'accueil, ouverture en
 
 Fichiers : manifeste `/manifest.webmanifest` et service worker `/sw.js` (routes Flask dans `app.py`, gabarits `templates/sw.js` et `templates/offline.html`), icônes `public/static/icon-*.png` et `apple-touch-icon.png`.
 
+La page publique `/appli` donne ce mode d'emploi, avec celui de l'appareil en premier : c'est le lien à envoyer à la famille.
+
+### Horaires publics
+
+Pour les widgets et l'appli Android, `namaz/times.py` donne les horaires d'une ville sans compte, et rien d'autre (ni appareil, ni utilisateur) :
+
+- `GET /api/times` : les villes, `{"cities": [{"id": 1, "name": "Châteaudun"}]}` ;
+- `GET /api/widget.js` : le script du widget iPhone ;
+- `GET /api/times/<id>?lang=fr` : d'hier au dernier jour connu, les six horaires (`times`, et `at` en secondes depuis 1970), la date hégirienne et les jours saints.
+
+Ces adresses n'ouvrent pas la base : Vercel garde les réponses 30 min, et la mémoire partagée contient toutes les villes. Cette fiche est refaite à chaque changement d'une ville ou d'un horaire, pendant que la base est ouverte.
+
+### Widget iPhone
+
+`templates/widget.js` est un script pour l'appli gratuite [Scriptable](https://scriptable.app) : widgets petit et moyen, et écran verrouillé. La page « Appli » explique la pose et copie le script. Le compte à rebours, les seuils et les couleurs suivent `public/static/hero.js` : à changer aux deux endroits.
+
+Sa version est calculée sur son contenu. Chaque téléphone la compare une fois par jour et remplace son script si elle a changé. La dernière ligne doit rester `// fin` : elle montre que le fichier est arrivé en entier.
+
 ### Ouverture rapide
 
 Le téléphone garde les dernières pages vues (accueil et appareils). L'appli les affiche tout de suite, même sans réseau, puis demande au site si elles sont toujours bonnes (`namaz/pages.py`) :

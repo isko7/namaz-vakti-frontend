@@ -6,9 +6,9 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
-from flask import Flask, g, redirect, render_template, request, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, url_for
 
-from namaz import api, auth, db, i18n, pages, web
+from namaz import api, auth, db, i18n, pages, times, web  # noqa: F401 - times ajoute ses adresses à api.bp
 from namaz.i18n import t
 
 TZ = ZoneInfo(os.environ.get("DISPLAY_TIMEZONE", "Europe/Paris"))
@@ -35,7 +35,7 @@ app.teardown_appcontext(db.close_db)
 @app.before_request
 def before_request():
     i18n.load_language()
-    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "set_language",
+    if request.blueprint == "api" or request.endpoint in ("static", "web.local_blob", "favicon", "web_manifest", "service_worker", "offline", "android_app", "set_language",
                                                           "web.device_status_fragment"):   # vérifie l'accès elle-même, si possible sans la base
         return
     if request.endpoint in ("web.dashboard", "web.device_detail"):   # page gardée par le téléphone et toujours bonne : sans la base
@@ -135,6 +135,17 @@ def favicon():
 
 
 # --------------------------------------------------------------------------- appli installable (Android, iOS, ordinateur)
+
+@app.get("/.well-known/assetlinks.json")
+def android_app():
+    """Prouve à Chrome que l'appli Android (dépôt namaz-vakti-android) est à nous : elle ouvre le site sans barre d'adresse.
+    Empreinte publique du certificat de signature, à changer seulement si la clé change."""
+    resp = jsonify([{"relation": ["delegate_permission/common.handle_all_urls"], "target": {
+        "namespace": "android_app", "package_name": "fr.kilinc.namazvakti", "sha256_cert_fingerprints": [
+            "5C:BF:A8:48:02:5D:03:66:C0:8C:DC:B4:25:49:F0:36:9E:FF:B3:D1:EE:FB:5D:63:EA:30:13:D7:81:F2:A7:9B"]}}])
+    resp.headers["Cache-Control"] = "public, max-age=0, s-maxage=3600"
+    return resp
+
 
 @app.get("/manifest.webmanifest")
 def web_manifest():
