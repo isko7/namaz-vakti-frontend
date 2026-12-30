@@ -102,7 +102,9 @@ function stateOf(data, now) {
     data, now, next, after: all[i + 1],
     level: left <= URGENT ? "urgent" : left <= SOON ? "soon" : "normal",
     progress: Math.min(1, Math.max(0, (now - before) / (next.at - before))),
-    change: [next.at - SOON, next.at - URGENT, next.at].find((t) => t > now),
+    // Ce qu'iOS n'écrit pas : il affiche 7:12 ou 1:08:55, on veut toujours hh:mm:ss.
+    zeros: left > 10 * 3600 ? "" : left > 3600 ? "0" : left > 600 ? "00:" : "00:0",
+    change: [next.at - 10 * 3600, next.at - 3600, next.at - SOON, next.at - URGENT, next.at].find((t) => t > now),
     sun: sunAt(data, now, next),
   };
 }
@@ -230,20 +232,31 @@ function text(parent, value, size, { bold, color = "#ffffff", alpha = 1 } = {}) 
   return t;
 }
 
-/** Bloc avec le compte à rebours : c'est iOS qui le fait avancer, chaque seconde. */
+/** Compte à rebours en hh:mm:ss, qu'iOS fait avancer chaque seconde. left : marge à gauche, room : place pour le texte. */
+function timer(parent, state, size, color, left, room) {
+  const row = parent.addStack(), font = Font.boldSystemFont(size);
+  if (left) row.addSpacer(left);
+  if (state.zeros) {
+    const zeros = row.addText(state.zeros);
+    zeros.font = font; zeros.textColor = color; zeros.lineLimit = 1;
+  }
+  const rest = row.addStack();                                // un compte à rebours prend toute la place : on la limite
+  rest.size = new Size(room - DIGITS[state.zeros] * size, Math.ceil(size * 1.25));
+  const date = rest.addDate(new Date(state.next.at * 1000));
+  date.applyTimerStyle();
+  date.font = font; date.textColor = color; date.lineLimit = 1; date.minimumScaleFactor = 0.6;
+  date.leftAlignText();                                       // collé aux zéros
+}
+const DIGITS = { "": 0, "0": 0.65, "00:": 1.6, "00:0": 2.25 };  // largeur des zéros, en part de la taille du texte ; 4.5 pour 00:00:00
+
 function countdown(parent, state, w, h, size, label) {
   const stack = parent.addStack();
   stack.size = new Size(w + 2 * HALO, h + 2 * HALO);
   stack.backgroundImage = box(state, w, h);
   stack.layoutVertically();
   stack.addSpacer();
-  const date = stack.addDate(new Date(state.next.at * 1000));
-  date.applyTimerStyle();
-  date.font = Font.boldSystemFont(size);
-  date.textColor = new Color(COLORS[state.level]);
-  date.centerAlignText();                                     // un compte à rebours occupe toute la largeur
-  date.lineLimit = 1;
-  date.minimumScaleFactor = 0.6;
+  const left = (w + 2 * HALO - 4.5 * size) / 2;
+  timer(stack, state, size, new Color(COLORS[state.level]), left, 4.5 * size + left - HALO);
   if (label) {
     const row = stack.addStack();
     row.addSpacer();
@@ -287,7 +300,7 @@ function medium(widget, state) {
   text(left, data.names[next.p], 15);
   text(left, next.time, w < 325 ? 28 : 33, { bold: true });
   middle.addSpacer();
-  countdown(middle, state, 136, 56, 27, next.p === "sunrise" ? T.sunrise : T.ezan);
+  countdown(middle, state, 136, 56, 25, next.p === "sunrise" ? T.sunrise : T.ezan);
   widget.addSpacer();
 
   const row = widget.addStack(), cell = (w - 32) / 6;
@@ -313,14 +326,13 @@ function medium(widget, state) {
 function lock(widget, state, family) {
   const { next, after, data } = state, name = data.names[next.p];
   if (family === "accessoryInline") { widget.addText(`${name} ${next.time}`); return; }
-  const timer = (size) => { const d = widget.addDate(new Date(next.at * 1000)); d.applyTimerStyle(); d.font = Font.boldSystemFont(size); d.lineLimit = 1; d.minimumScaleFactor = 0.5; return d; };
   if (family === "accessoryCircular") {
     widget.addAccessoryWidgetBackground = true;
     for (const [value, bold] of [[name, false], [next.time, true]]) { const t = text(widget, value, bold ? 15 : 11, { bold }); t.centerAlignText(); }
     return;
   }
   text(widget, `${name} · ${next.time}`, 13, { bold: true });
-  timer(23);
+  timer(widget, state, 23, Color.white(), 0, 150);
   if (after) text(widget, `${T.then} ${data.names[after.p]} ${after.time}`, 12, { alpha: 0.88 });
 }
 
